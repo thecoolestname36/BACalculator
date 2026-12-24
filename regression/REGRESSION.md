@@ -168,6 +168,32 @@ The optional height input. Given one, the Widmark factor `r` is regressed on mas
 | BD.11–BD.12 | The panel reports the fraction in use, and invites a height again when cleared |
 | BD.13 | No page errors |
 
+## 09-composition (`browser/09-composition.mjs`)
+
+Tape measurements and food. Body fat comes from the DoD circumference equations and `r` from the lean fraction
+(`(0.724/0.80) × (1 − %fat)`); food scales how much ethanol reaches the blood. The script writes both out
+independently of the page's copy.
+
+| ID | Check |
+|---|---|
+| CO.1–CO.2 | The page's body fat matches the DoD equation, and the panel reports it |
+| CO.3 | `r` comes from the lean fraction, not from the height regression |
+| CO.4 | Measurements narrow the band that a height alone leaves |
+| CO.5 | Same height and weight, different composition, different peak — the reason the feature exists |
+| CO.6–CO.8 | Women use the equation with the hip term; the hip field shows only for them |
+| CO.9–CO.12 | A missing hip, a waist at or under the neck, or no height falls back rather than guessing |
+| CO.13 | A body fat past what the equation was fitted on is refused |
+| CO.14–CO.16 | Empty stomach absorbs everything; a snack lowers the peak and a meal lowers it further, by the expected factor |
+| CO.17 | A declared meal barely moves the upper curve |
+| CO.18 | Food scales the dose rather than delaying the peak |
+| CO.19 | The standard-drinks pod counts what was poured, whatever was eaten |
+| CO.20–CO.21 | Food returns on a reload while the evening is open, but not once it is cleared |
+| CO.22 | No page errors |
+
+CO.18 allows the peak to move by a few minutes rather than none at all. Elimination is Michaelis–Menten, so a smaller
+dose sits lower on the rate curve and turns over slightly sooner; what the check pins is that the shift is nothing
+like the half-hour-plus a gastric-emptying delay would produce, because the absorption kernel is untouched.
+
 Because the app now remembers both the drink list and the presets, `open()` starts each tab from empty localStorage by
 default, so one script's leftovers cannot reappear in the next. Pass `fresh: false` where the point of the check is
 that something survived a reload — PS.5, HD.3, PE.2 and PE.11 all rely on that, and PE.11 in particular would be

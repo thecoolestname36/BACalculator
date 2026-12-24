@@ -14,7 +14,8 @@ This simplified educational simulation cannot measure or reliably predict an ind
 ---
 
 ## ✨ Features
-* **Customizable User Profiles:** Input custom body weight (lbs) and biological sex factors, plus an **optional height** that replaces the sex-average distribution volume with one regressed on your own build. All three are remembered across visits, so the optional height is entered once rather than every time; only values the model would accept are stored, and Reset leaves the profile alone.
+* **Customizable User Profiles:** Input custom body weight (lbs) and biological sex factors, plus an **optional height** that replaces the sex-average distribution volume with one regressed on your own build, and **optional tape measurements** (neck, waist, and hip for women) that derive it from your actual body fat and narrow the uncertainty band. All of it is remembered across visits, so the optional inputs are entered once rather than every time; only values the model would accept are stored, and Reset leaves the profile alone.
+* **Food:** Declare what you had eaten and the model scales how much ethanol reaches your blood. Deliberately credited less than controlled trials report, and tied to the session rather than the profile — last night's dinner cannot lower tonight's curve.
 * **Flexible Drink Logging:** Add, clone, and manage customized drinks with adjustable volume (oz), ABV (%), and active start/finish windows.
 * **The List Is Remembered:** Drinks survive a refresh, stored as absolute instants so an evening reopened after midnight keeps its times rather than replaying them against today. Anything finishing further back than the 36-hour simulation horizon is dropped on load. A **Reset** button clears the list, arming on the first press and clearing on the second.
 * **Interactive Preset Management:** Quick-select common drink presets or edit them via an integrated accordion drawer.
@@ -46,6 +47,40 @@ This matters most for the builds a single constant serves worst: fat holds littl
 `r` is lower than the constant and the fixed value understates their peak. The regression is fitted on ordinary
 builds and keeps extrapolating past them — it returns a negative `r` for a 650 lb 4'6" body — so the result is
 clamped to 0.40–0.90.
+
+**Tape measurements** do better still, and are the one input that earns a *narrower* band. Height and weight only
+proxy body composition — Seidl hands a 12%-fat and a 32%-fat man of identical build the same `r`. Given neck and
+waist (and hip for women), body fat comes from the DoD circumference equations and `r` follows mechanistically:
+
+```
+men    %fat = 86.010·log₁₀(waist − neck) − 70.041·log₁₀(height) + 36.76        (inches)
+women  %fat = 163.205·log₁₀(waist + hip − neck) − 97.684·log₁₀(height) − 78.387
+
+r = (0.724 / 0.80) × (1 − %fat/100)
+```
+
+Fat-free mass is 72.4% water and blood is 80% water ([Forrest's assumptions](https://www.researchgate.net/publication/12116664_Simplified_estimation_of_Widmark_r_values_by_the_method_of_Forrest)),
+so the whole chain reduces to one constant times the lean fraction. The tape method carries roughly ±5 points of
+body fat against a reference method, which is why measurements narrow the `r` band to ±7% rather than the ±12% a
+height alone earns — narrower, but still far short of a measured BAC.
+
+### Food
+Food is modelled as a cut in how much ethanol reaches the blood, **not** as a delay. The common intuition that a meal
+pushes the peak later is not what the evidence shows: a
+[scoping review](https://academic.oup.com/jpubhealth/article/45/3/612/6770314) found the timing results mixed, and one
+beer study had the fed peak arrive *earlier* (32 min against 41). What is consistent is the size of the peak and the
+total exposure, which fall through first-pass metabolism. So the absorption kernel is untouched and the dose is scaled:
+
+| Stomach | Worst case | Central | Best case |
+|---|---|---|---|
+| Empty (default) | 1.00 | 1.00 | 1.00 |
+| A snack | 1.00 | 0.93 | 0.86 |
+| A full meal | 0.97 | 0.82 | 0.67 |
+
+Controlled trials report 33% to over 50% off the peak for a ~700 kcal meal taken immediately before drinking. Nobody
+selecting "a full meal" here has promised that, so the central estimate sits well under the published figures and the
+worst case assumes the food did almost nothing. The upper curve barely moves, because how much a meal helped is not
+something anyone can report accurately — and this is a tool people might consult before driving.
 
 Elimination follows **Michaelis–Menten** kinetics, `rate = Vmax × BAC / (Km + BAC)`, with `Km = 0.008%`. At the BAC
 levels a session actually reaches this is almost indistinguishable from the familiar flat hourly rate, which is why

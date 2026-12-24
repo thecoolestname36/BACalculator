@@ -89,10 +89,43 @@
                 <p id="heightEffect" class="text-[10px] text-slate-400 leading-snug">Add your height and the model estimates how much of your body the alcohol spreads into, instead of assuming an average for your sex.</p>
               </div>
             </div>
+            <!-- Tape measurements: optional, and they narrow the band when given -->
+            <div class="pt-2.5 border-t border-slate-800">
+              <div class="flex items-baseline justify-between mb-1.5">
+                <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider" for="measureNeck">Measurements <span class="text-slate-500 normal-case tracking-normal">(optional, inches)</span></label>
+                <span id="bodyFatReadout" class="text-[10px] font-semibold text-slate-500"></span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                  <input type="number" id="measureNeck" step="0.25" min="8" max="30" placeholder="—" aria-label="Neck circumference, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
+                  <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">neck</span>
+                </div>
+                <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                  <input type="number" id="measureWaist" step="0.25" min="18" max="80" placeholder="—" aria-label="Waist circumference, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
+                  <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">waist</span>
+                </div>
+                <div id="measureHipWrap" class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                  <input type="number" id="measureHip" step="0.25" min="22" max="90" placeholder="—" aria-label="Hip circumference, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
+                  <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">hip</span>
+                </div>
+              </div>
+              <p id="compositionEffect" class="text-[10px] text-slate-400 leading-snug mt-1.5">With a height, these estimate your body fat and narrow the range — alcohol spreads into lean tissue, not fat.</p>
+            </div>
             <p class="text-[10px] text-slate-400">Without a height the presets are illustrative assumptions, not individualized physiological measurements.</p>
           </div>
 
           <h2 class="text-sm font-bold text-white uppercase tracking-wider">Drinks consumed</h2>
+
+          <!-- Stomach contents: scales how much ethanol reaches the blood at all -->
+          <div class="bg-slate-900 border border-slate-700/80 rounded-xl p-3.5 space-y-1.5">
+            <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider" for="foodState">Food before drinking</label>
+            <select id="foodState" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+              <option value="empty" selected>Empty stomach</option>
+              <option value="snack">A snack</option>
+              <option value="meal">A full meal</option>
+            </select>
+            <p id="foodEffect" class="text-[10px] text-slate-400 leading-snug"></p>
+          </div>
 
           <!-- Drink Preset Card with Integrated Edit Toggle -->
           <div class="bg-slate-900 border border-slate-700/80 rounded-xl overflow-hidden transition">
@@ -212,7 +245,7 @@
 
         <!-- Chart Description at the bottom -->
         <div class="pt-3 border-t border-slate-700/60">
-          <p class="text-xs text-slate-400">Model output only — not a breathalyzer result or a driving-clearance time. Model limitations: simplified, fixed absorption shape; uniform intake between entered start and finish times; population-average Michaelis–Menten elimination constants rather than your own; &ldquo;below 0.01%&rdquo; stands in for sober, because elimination never reaches true zero; no food, medications, health conditions, drinking-pattern variability, or individual calibration. Actual impairment and BAC can differ substantially.</p>
+          <p class="text-xs text-slate-400">Model output only — not a breathalyzer result or a driving-clearance time. Model limitations: simplified, fixed absorption shape; uniform intake between entered start and finish times; population-average Michaelis–Menten elimination constants rather than your own; &ldquo;below 0.01%&rdquo; stands in for sober, because elimination never reaches true zero; food is a single declared state applied to the whole session, deliberately credited less than trials report; no medications, health conditions, drinking-pattern variability, or individual calibration. Actual impairment and BAC can differ substantially.</p>
         </div>
 
       </section>
@@ -255,6 +288,34 @@
   const ABSORPTION_MINUTES = 45;
   const MAX_SIMULATION_HOURS_AFTER_LAST_FINISH = 36;
   const SAMPLE_STEP_MINUTES = 5;
+
+  // --- Food ------------------------------------------------------------------
+  // Food is modelled as a cut in how much ethanol reaches the blood at all, not
+  // as a delay. The intuition that a meal pushes the peak later is not what the
+  // literature actually shows: a scoping review found the timing results mixed,
+  // and one beer study had the fed peak arrive *earlier* (32 min vs 41). What is
+  // consistent is the size of the peak and the total exposure, which fall
+  // through first-pass metabolism in the stomach and liver. So the absorption
+  // kernel is left alone and the dose is scaled instead.
+  //
+  // Each state gives [worst case, central, best case]. Controlled trials report
+  // 33% to over 50% off the peak for a ~700 kcal meal taken immediately before
+  // drinking; nobody selecting "a full meal" here has promised that, so the
+  // central estimate sits well under the published figures and the worst case
+  // assumes the food did almost nothing. Information can make this model more
+  // cautious than its default, never much less.
+  const FOOD_BIOAVAILABILITY = {
+    empty: { label: 'Empty stomach', factors: [1, 1, 1] },
+    snack: { label: 'A snack', factors: [1, 0.93, 0.86] },
+    meal:  { label: 'A full meal', factors: [0.97, 0.82, 0.67] }
+  };
+  const DEFAULT_FOOD_STATE = 'empty';
+
+  /** The selected stomach state, defaulting to the one that flatters nobody. */
+  function getFoodState() {
+    const value = document.getElementById('foodState')?.value;
+    return Object.prototype.hasOwnProperty.call(FOOD_BIOAVAILABILITY, value) ? value : DEFAULT_FOOD_STATE;
+  }
 
   // Elimination follows Michaelis-Menten kinetics: rate = Vmax × BAC / (Km + BAC).
   // Vmax is the familiar zero-order rate the earlier model used outright, so at a
@@ -449,21 +510,95 @@
   const R_BAND_FRACTION = 0.12;
   const LB_PER_KG = 0.45359237;
 
+  // Body composition, when the tape measurements are given, is the most direct
+  // route to r there is. The DoD circumference equations give body fat from a
+  // tape measure; fat-free mass is 72.4% water and blood is 80% water (Forrest's
+  // assumptions), so r = (TBW/mass) / 0.80 collapses to one constant times the
+  // lean fraction. Height and weight only *proxy* composition: Seidl hands two
+  // men of the same build the same r whether one is 12% fat and the other 32%.
+  const NAVY = {
+    male:   { c1: 86.010, c2: 70.041, c3: 36.76 },
+    female: { c1: 163.205, c2: 97.684, c3: -78.387 }
+  };
+  const FFM_HYDRATION = 0.724;      // water fraction of fat-free mass
+  const BLOOD_WATER_FRACTION = 0.80;
+  const R_PER_LEAN_FRACTION = FFM_HYDRATION / BLOOD_WATER_FRACTION; // 0.905
+  // The tape method carries about +/-5 points of body fat against a reference
+  // method (its own validation says 3.5; independent work against a
+  // three-compartment model found 5.2), which is +/-6% of r, and the two
+  // hydration constants add a little. Narrower than the +/-12% that height
+  // alone earns, and honestly short of a measurement.
+  const R_BAND_FRACTION_COMPOSITION = 0.07;
+
   function widmarkRFromBody(sex, weightLb, heightCm) {
     const c = SEIDL[sex] ?? SEIDL.male;
     const r = c.base + c.perKg * (weightLb * LB_PER_KG) + c.perCm * heightCm;
     return Math.min(R_MAX, Math.max(R_MIN, r));
   }
 
-  /** The entered height in cm, or null when it is blank or not a believable height. */
-  function getHeightCm() {
+  /** r from the lean fraction of the body: the mechanistic route. */
+  function widmarkRFromComposition(bodyFatPercent) {
+    const r = R_PER_LEAN_FRACTION * (1 - bodyFatPercent / 100);
+    return Math.min(R_MAX, Math.max(R_MIN, r));
+  }
+
+  /**
+   * Body fat per the DoD circumference equations, in percent, or null when the
+   * measurements cannot produce one. Inches throughout, matching the inputs.
+   * The log is of waist - neck, so a waist at or under the neck has no answer.
+   */
+  function navyBodyFatPercent(sex, { neck, waist, hip, heightIn }) {
+    if (![neck, waist, heightIn].every(v => Number.isFinite(v) && v > 0)) return null;
+    const c = NAVY[sex] ?? NAVY.male;
+    const girth = sex === 'female'
+      ? (Number.isFinite(hip) && hip > 0 ? waist + hip - neck : null)
+      : waist - neck;
+    if (girth === null || !(girth > 0)) return null;
+    const pct = c.c1 * Math.log10(girth) - c.c2 * Math.log10(heightIn) + c.c3;
+    // Outside this the equation has left the bodies it was fitted on.
+    if (!Number.isFinite(pct) || pct < 3 || pct > 65) return null;
+    return pct;
+  }
+
+  /** The entered height in total inches, or null when blank or not believable. */
+  function getHeightInches() {
     const ft = Number.parseFloat(document.getElementById('heightFt')?.value);
     const inches = Number.parseFloat(document.getElementById('heightIn')?.value);
     const hasFt = Number.isFinite(ft), hasInches = Number.isFinite(inches);
     if (!hasFt && !hasInches) return null;
     const total = (hasFt ? ft : 0) * 12 + (hasInches ? inches : 0);
     if (!(total >= 36 && total <= 96)) return null;
-    return total * 2.54;
+    return total;
+  }
+
+  /** The entered height in cm, or null when it is blank or not a believable height. */
+  function getHeightCm() {
+    const inches = getHeightInches();
+    return inches === null ? null : inches * 2.54;
+  }
+
+  const MEASUREMENT_LIMITS = { neck: [8, 30], waist: [18, 80], hip: [22, 90] };
+
+  function readMeasurement(id) {
+    const value = Number.parseFloat(document.getElementById(id)?.value);
+    const [lo, hi] = MEASUREMENT_LIMITS[id.replace('measure', '').toLowerCase()] ?? [0, Infinity];
+    return Number.isFinite(value) && value >= lo && value <= hi ? value : null;
+  }
+
+  /**
+   * Body fat from whatever is entered, or null. Women need a hip measurement as
+   * well: the equation fitted for them uses waist + hip - neck.
+   */
+  function getBodyFatPercent() {
+    const sex = document.getElementById('genderFactor')?.value ?? 'male';
+    const heightIn = getHeightInches();
+    if (heightIn === null) return null;
+    const neck = readMeasurement('measureNeck');
+    const waist = readMeasurement('measureWaist');
+    const hip = readMeasurement('measureHip');
+    if (neck === null || waist === null) return null;
+    if (sex === 'female' && hip === null) return null;
+    return navyBodyFatPercent(sex, { neck, waist, hip, heightIn });
   }
 
   function formatTimeHHMM(date) {
@@ -728,6 +863,13 @@
         if (Number.isFinite(ft)) body.heightFt = ft;
         if (Number.isFinite(inches)) body.heightIn = inches;
       }
+      // Each measurement stands on its own: a neck with no waist yet is still
+      // worth keeping, so a profile can be filled in over more than one visit.
+      for (const part of ['Neck', 'Waist', 'Hip']) {
+        const value = readMeasurement(`measure${part}`);
+        if (value !== null) body[`measure${part}`] = value;
+      }
+      body.foodState = getFoodState();
       localStorage.setItem(BODY_STORAGE_KEY, JSON.stringify(body));
     } catch (e) {}
   }
@@ -760,6 +902,33 @@
         if (hasFt) document.getElementById('heightFt').value = String(ft);
         if (hasInches) document.getElementById('heightIn').value = String(inches);
       }
+    }
+    for (const part of ['Neck', 'Waist', 'Hip']) {
+      const value = Number(saved[`measure${part}`]);
+      const [lo, hi] = MEASUREMENT_LIMITS[part.toLowerCase()];
+      if (Number.isFinite(value) && value >= lo && value <= hi) {
+        document.getElementById(`measure${part}`).value = String(value);
+      }
+    }
+  }
+
+  // What you ate belongs to an evening, not to your body, and it carries no
+  // timestamp of its own. So it is only handed back if that evening is still on
+  // the page: reloading mid-session keeps it, but opening the app the next day
+  // starts from the assumption that flatters nobody rather than quietly lowering
+  // the curve on the strength of last night's dinner.
+  function restoreFoodForLiveSession() {
+    if (document.querySelectorAll('#drinksListContainer > div').length === 0) return;
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(BODY_STORAGE_KEY) ?? 'null');
+    } catch (e) {
+      return;
+    }
+    const food = document.getElementById('foodState');
+    if (!food || !saved || typeof saved !== 'object') return;
+    if (Object.prototype.hasOwnProperty.call(FOOD_BIOAVAILABILITY, saved.foodState)) {
+      food.value = saved.foodState;
     }
   }
 
@@ -909,14 +1078,17 @@
   // Simulates BAC minute by minute. Peak and time-to-zero are tracked inside
   // the minute loop at full resolution; `samples` (every SAMPLE_STEP_MINUTES)
   // exist only to draw the chart.
-  function simulateCurve(drinks, bodyWeightGrams, rFactor, vmaxPerHour, timelineStart, timelineEnd, lastFinishMinutes) {
+  function simulateCurve(drinks, bodyWeightGrams, rFactor, vmaxPerHour, timelineStart, timelineEnd, lastFinishMinutes, bioavailability = 1) {
     const cohortLists = [];
     const drinkSchedules = drinks.map(d => {
       const duration = d.finishMinutes - d.startMinutes;
+      // What reaches the blood, after first-pass metabolism. Defaults to all of it.
+      const grams = d.ethanolGrams * bioavailability;
       return {
         ...d,
         duration,
-        gramsPerMinute: duration > 0 ? d.ethanolGrams / duration : 0,
+        grams,
+        gramsPerMinute: duration > 0 ? grams / duration : 0,
         instantAdded: false
       };
     });
@@ -931,7 +1103,7 @@
       for (const drink of drinkSchedules) {
         if (drink.duration === 0) {
           if (!drink.instantAdded && minute === drink.startMinutes) {
-            cohortLists.push({ grams: drink.ethanolGrams, intakeMinute: minute });
+            cohortLists.push({ grams: drink.grams, intakeMinute: minute });
             drink.instantAdded = true;
           }
         } else if (minute >= drink.startMinutes && minute < drink.finishMinutes) {
@@ -1110,6 +1282,44 @@
     renderClearRangePodContent();
   }
 
+  // Says which information the distribution volume came from, so the band's
+  // width is never a mystery. The hip field only appears for the equation that
+  // uses it.
+  function renderBodyPanels({ rSource, rCentral, bodyFatPercent, preset, heightCm }) {
+    const female = preset === 'female';
+    document.getElementById('measureHipWrap')?.classList.toggle('hidden', !female);
+
+    const height = document.getElementById('heightEffect');
+    if (height) {
+      height.textContent = rSource === 'average'
+        ? 'Add your height and the model estimates how much of your body the alcohol spreads into, instead of assuming an average for your sex.'
+        : `Using your build: alcohol spreads into ${(rCentral * 100).toFixed(0)}% of your body mass, against ${female ? '55' : '68'}% for an average ${female ? 'woman' : 'man'}.`;
+    }
+
+    const readout = document.getElementById('bodyFatReadout');
+    if (readout) readout.textContent = bodyFatPercent === null ? '' : `${bodyFatPercent.toFixed(1)}% body fat`;
+
+    const composition = document.getElementById('compositionEffect');
+    if (!composition) return;
+    if (rSource === 'composition') {
+      composition.textContent = `Measured build: alcohol spreads into ${(rCentral * 100).toFixed(0)}% of your body mass, and the range is narrower than a height alone can justify (±${Math.round(R_BAND_FRACTION_COMPOSITION * 100)}% rather than ±${Math.round(R_BAND_FRACTION * 100)}%).`;
+    } else if (heightCm === null) {
+      composition.textContent = 'Add a height first, then neck and waist, and the model works out your body fat instead of inferring it from your build.';
+    } else {
+      composition.textContent = female
+        ? 'Add neck, waist and hip and the model works out your body fat — alcohol spreads into lean tissue, not fat — which narrows the range.'
+        : 'Add neck and waist and the model works out your body fat — alcohol spreads into lean tissue, not fat — which narrows the range.';
+    }
+  }
+
+  function renderFoodPanel(foodState, foodCentral) {
+    const panel = document.getElementById('foodEffect');
+    if (!panel) return;
+    panel.textContent = foodState === 'empty'
+      ? 'Nothing is assumed in your favour: all of the alcohol is taken to reach your blood.'
+      : `Food cuts how much alcohol reaches your blood — about ${Math.round((1 - foodCentral) * 100)}% less here. The upper curve still assumes it barely helped, because how much it helps is not something you can report.`;
+  }
+
   function updateCalculations() {
     // Every change to a drink funnels through here, so this is where the list is
     // persisted and the Reset button is shown or hidden.
@@ -1127,8 +1337,44 @@
     const earliestTime = res.earliestTime;
     const weight = Number.parseFloat(document.getElementById('bodyWeight').value);
     const preset = document.getElementById('genderFactor').value;
+    const weightUsable = Number.isFinite(weight) && weight >= 50 && weight <= 700;
 
-    if (hasError || drinks.length === 0 || !Number.isFinite(weight) || weight < 50 || weight > 700) {
+    // The band is a worst-case / best-case envelope, not a confidence interval: the
+    // upper curve pairs the smallest distribution volume with the slowest clearance
+    // and the food that helped least, the lower curve the opposite. %BAC per hour
+    // at saturation (Vmax).
+    //
+    // r comes from the best information on offer, and the band narrows as that
+    // improves: tape measurements give it mechanistically, a height alone gives a
+    // regression on build, and with neither it falls back to a sex average. This
+    // sits ahead of the guard below so the panels still explain themselves on a
+    // page with no drinks on it yet.
+    const heightCm = getHeightCm();
+    const bodyFatPercent = getBodyFatPercent();
+    let rUpper, rCentral, rLower, rSource;
+    if (bodyFatPercent !== null) {
+      rSource = 'composition';
+      rCentral = widmarkRFromComposition(bodyFatPercent);
+      rUpper = rCentral * (1 - R_BAND_FRACTION_COMPOSITION);
+      rLower = rCentral * (1 + R_BAND_FRACTION_COMPOSITION);
+    } else if (heightCm !== null && weightUsable) {
+      rSource = 'height';
+      rCentral = widmarkRFromBody(preset, weight, heightCm);
+      rUpper = rCentral * (1 - R_BAND_FRACTION);
+      rLower = rCentral * (1 + R_BAND_FRACTION);
+    } else {
+      rSource = 'average';
+      rUpper = preset === 'female' ? 0.49 : 0.60;
+      rCentral = preset === 'female' ? 0.55 : 0.68;
+      rLower = preset === 'female' ? 0.63 : 0.76;
+    }
+    renderBodyPanels({ rSource, rCentral, bodyFatPercent, preset, heightCm });
+
+    const foodState = getFoodState();
+    const [foodUpper, foodCentral, foodLower] = FOOD_BIOAVAILABILITY[foodState].factors;
+    renderFoodPanel(foodState, foodCentral);
+
+    if (hasError || drinks.length === 0 || !weightUsable) {
       document.getElementById('metricStandardDrinks').textContent = '0.0 Std Drinks';
       document.getElementById('metricPeakCentral').textContent = '—';
       document.getElementById('metricPeakBounds').textContent = '—';
@@ -1142,27 +1388,6 @@
     const totalEthanolGrams = drinks.reduce((sum, drink) => sum + drink.ethanolGrams, 0);
     document.getElementById('metricStandardDrinks').textContent = `${(totalEthanolGrams / 14).toFixed(1)} Std Drinks`;
 
-    // The band is a worst-case / best-case envelope, not a confidence interval: the
-    // upper curve pairs the smallest distribution volume with the slowest clearance,
-    // the lower curve the opposite. %BAC per hour at saturation (Vmax).
-    // With a height, r comes from this body; without one, from the sex average.
-    const heightCm = getHeightCm();
-    let rUpper, rCentral, rLower;
-    if (heightCm !== null) {
-      rCentral = widmarkRFromBody(preset, weight, heightCm);
-      rUpper = rCentral * (1 - R_BAND_FRACTION);
-      rLower = rCentral * (1 + R_BAND_FRACTION);
-    } else {
-      rUpper = preset === 'female' ? 0.49 : 0.60;
-      rCentral = preset === 'female' ? 0.55 : 0.68;
-      rLower = preset === 'female' ? 0.63 : 0.76;
-    }
-    const effect = document.getElementById('heightEffect');
-    if (effect) {
-      effect.textContent = heightCm === null
-        ? 'Add your height and the model estimates how much of your body the alcohol spreads into, instead of assuming an average for your sex.'
-        : `Using your build: alcohol spreads into ${(rCentral * 100).toFixed(0)}% of your body mass, against ${preset === 'female' ? '55' : '68'}% for an average ${preset === 'female' ? 'woman' : 'man'}.`;
-    }
     const vmaxUpper = 0.012;
     const vmaxCentral = 0.015;
     const vmaxLower = 0.018;
@@ -1173,9 +1398,9 @@
     const timelineEnd = lastFinish + MAX_SIMULATION_HOURS_AFTER_LAST_FINISH * 60;
     const bodyWeightGrams = weight * 453.592;
 
-    const upper = simulateCurve(drinks, bodyWeightGrams, rUpper, vmaxUpper, timelineStart, timelineEnd, lastFinish);
-    const central = simulateCurve(drinks, bodyWeightGrams, rCentral, vmaxCentral, timelineStart, timelineEnd, lastFinish);
-    const lower = simulateCurve(drinks, bodyWeightGrams, rLower, vmaxLower, timelineStart, timelineEnd, lastFinish);
+    const upper = simulateCurve(drinks, bodyWeightGrams, rUpper, vmaxUpper, timelineStart, timelineEnd, lastFinish, foodUpper);
+    const central = simulateCurve(drinks, bodyWeightGrams, rCentral, vmaxCentral, timelineStart, timelineEnd, lastFinish, foodCentral);
+    const lower = simulateCurve(drinks, bodyWeightGrams, rLower, vmaxLower, timelineStart, timelineEnd, lastFinish, foodLower);
 
     const peakCentral = central.peak;
     const peakLowBound = lower.peak;
@@ -1458,12 +1683,15 @@
     // The body fields save on edit rather than from updateCalculations, so an
     // untouched page stores nothing and only what the user actually set comes back.
     const onBodyEdit = () => { saveBodyToStorage(); updateCalculations(); };
-    document.getElementById('bodyWeight').addEventListener('input', onBodyEdit);
-    document.getElementById('genderFactor').addEventListener('change', onBodyEdit);
-    document.getElementById('heightFt').addEventListener('input', onBodyEdit);
-    document.getElementById('heightIn').addEventListener('input', onBodyEdit);
+    for (const id of ['bodyWeight', 'heightFt', 'heightIn', 'measureNeck', 'measureWaist', 'measureHip']) {
+      document.getElementById(id).addEventListener('input', onBodyEdit);
+    }
+    for (const id of ['genderFactor', 'foodState']) {
+      document.getElementById(id).addEventListener('change', onBodyEdit);
+    }
     restoreBodyFromStorage();
     restoreDrinksFromStorage();
+    restoreFoodForLiveSession();
     updateCalculations();
   });
 </script>
