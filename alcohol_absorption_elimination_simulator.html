@@ -1006,6 +1006,7 @@
     // first, but a button that silently picks a different time from the one
     // next to it is a guess the user has to notice and undo.
     const startDate = customData.startDate ? new Date(customData.startDate) : getCurTime();
+    startDate.setSeconds(0, 0); // to the minute, as getMealsRaw explains
     const size = Object.prototype.hasOwnProperty.call(FOOD_SIZES, customData.size) ? customData.size : DEFAULT_FOOD_SIZE;
     const label = typeof customData.label === 'string' && customData.label ? customData.label : 'Meal';
 
@@ -1123,11 +1124,16 @@
       if (!row._prevStartIso) return [];
       const size = row.querySelector('.meal-size')?.value;
       if (!Object.prototype.hasOwnProperty.call(FOOD_SIZES, size)) return [];
-      return [{
-        label: row.querySelector('.meal-name')?.value ?? '',
-        size,
-        startDate: new Date(row._prevStartIso)
-      }];
+      // To the minute, like a drink's start. A drink's time comes off a time
+      // input and is stored with its seconds zeroed; a meal kept the seconds
+      // of the moment it was logged, so eating and drinking in the same minute
+      // put the meal up to 59 seconds LATER than the drink. The gap rounded to
+      // minus one minute and the drink was credited nothing at all. Normalised
+      // here rather than only where a meal is created, so a meal already in
+      // storage with seconds on it is fixed too.
+      const startDate = new Date(row._prevStartIso);
+      startDate.setSeconds(0, 0);
+      return [{ label: row.querySelector('.meal-name')?.value ?? '', size, startDate }];
     });
   }
 

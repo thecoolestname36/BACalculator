@@ -152,6 +152,17 @@ ok('CO.15d the drink rows are renumbered as they move',
 await A.ev(`removeDrinkRow(document.querySelector('[data-drink-index="1"]').id.split('_')[1])`);
 await A.setValue('[data-meal-index="0"] .meal-time', '19:00');
 
+// Eating and drinking in the same minute must still credit the drink. A real
+// clock has seconds and the frozen one does not, so the meal's instant is
+// staged by hand here: that is exactly the case the app got wrong, and the
+// frozen clock is why nothing caught it.
+await A.setValue('[data-meal-index="0"] .meal-time', '20:00');
+await A.ev(`document.querySelector('.meal-row')._prevStartIso =
+  new Date(new Date('2026-06-15T20:00:00').getTime() + 37000).toISOString(); updateCalculations()`);
+ok('CO.15e a meal logged in the same minute as a drink still credits it',
+  (await A.ev(`document.querySelectorAll('.drink-food-note').length`)) > 0,
+  `notes: ${await A.ev(`document.querySelectorAll('.drink-food-note').length`)}`);
+
 // The drink starts at 20:00, so the gap is 60 minutes: a third of the way
 // through the window, the meal has two thirds of its effect left.
 await setMeal('19:00', 'meal');
