@@ -354,10 +354,11 @@
   // filled row is a lot of colour for something you may have ten of, and a
   // hard 1px edge reads as a box you are being shown rather than a quiet
   // label. The card keeps its neutral hairline for definition and the colour
-  // sits just outside it, fading out. Matched alphas, so neither kind of entry
-  // shouts louder than the other.
-  const DRINK_GLOW = 'shadow-[0_0_13px_-2px_rgba(245,158,11,0.45)]';
-  const FOOD_GLOW = 'shadow-[0_0_13px_-2px_rgba(96,165,250,0.45)]';
+  // sits just outside it, fading out — tight to the card and strongly
+  // coloured rather than a wide soft haze, which at a distance just greyed the
+  // gap between rows. Matched alphas, so neither kind of entry shouts louder.
+  const DRINK_GLOW = 'shadow-[0_0_7px_-1px_rgba(245,158,11,0.8)]';
+  const FOOD_GLOW = 'shadow-[0_0_7px_-1px_rgba(96,165,250,0.8)]';
 
   // A meal is logged at a time, and its benefit fades as the stomach empties, so
   // each drink is credited by how long after the meal it was poured rather than
@@ -935,9 +936,11 @@
       <div class="grid grid-cols-12 gap-2 items-center">
         <div class="col-span-10 space-y-1.5">
           <div class="grid grid-cols-12 gap-1.5">
-            <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
-              <input type="text" value="${escapeHtml(defaultPresetName)}" aria-label="Drink name" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
-              <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Name</span>
+            <div class="drink-name-slot col-span-6 flex items-center gap-1.5 min-w-0">
+              <div class="flex-1 min-w-0 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
+                <input type="text" value="${escapeHtml(defaultPresetName)}" aria-label="Drink name" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
+                <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Name</span>
+              </div>
             </div>
             <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
               <input type="time" value="${defaultStart}" aria-label="Drink start time" class="drink-start bg-transparent text-xs font-semibold text-blue-400 focus:outline-none w-full text-left" oninput="handleDrinkStartChange(${id});">
@@ -1762,7 +1765,8 @@
   // Says what the logged meals did, and marks each credited drink with how much
   // and from which meal. The note used to sit under the drink's fields, which
   // made the row taller whenever food applied and made the list jump about as
-  // meals moved. It is a tap target inside the name field now, so a row is the
+  // meals moved. It is a tap target beside the name field now — the field
+  // gives up the width rather than the row gaining height — so a row is the
   // same height whether or not food reached it.
   function renderFoodPanel(meals, drinks, bandIndex) {
     const panel = document.getElementById('foodEffect');
@@ -1779,17 +1783,17 @@
       const { factor, meal } = strongestFoodEffect(meals, drink, bandIndex);
       if (!(factor < 1) || !meal) continue;
       credited++;
-      const pill = document.querySelector(`[data-drink-index="${drink.rowIndex}"] .drink-name`)?.parentElement;
-      if (!pill) continue;
+      const slot = document.querySelector(`[data-drink-index="${drink.rowIndex}"] .drink-name-slot`);
+      if (!slot) continue;
       const gap = formatGapShort(drink.startMinutes - meal.startMinutes);
       const name = (meal.label || 'food').trim() || 'food';
       const note = document.createElement('span');
-      note.className = 'drink-food-note shrink-0 ml-1 flex items-center';
+      note.className = 'drink-food-note shrink-0 flex items-center';
       note.innerHTML = `
         <button type="button" onclick="toggleDrinkFoodNote(this)" aria-expanded="false"
           aria-label="Why this drink is credited for food"
-          class="w-5 h-5 -m-0.5 rounded-full bg-blue-500/30 hover:bg-blue-500/45 text-blue-200 text-[10px] font-black leading-none flex items-center justify-center transition">i</button>`;
-      pill.appendChild(note);
+          class="w-7 h-7 rounded-lg bg-blue-500/30 hover:bg-blue-500/45 text-blue-200 text-[11px] font-black leading-none flex items-center justify-center transition">i</button>`;
+      slot.insertBefore(note, slot.firstChild);
 
       // Inside its own card, over its own second field row. Anchored to the
       // button it ran off the left of a phone screen; hung below the card it
@@ -1798,7 +1802,7 @@
       const popover = document.createElement('div');
       popover.className = 'drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-blue-600/80 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-blue-100 shadow-xl';
       popover.innerHTML = `<b class="text-white">${escapeHtml(Math.round((1 - factor) * 100))}% less alcohol</b> reaches your blood from this drink (&times;${factor.toFixed(2)}), because you ate ${escapeHtml(name)} ${escapeHtml(gap)} before it. The credit fades to nothing over 3 hours.`;
-      pill.closest('.drink-row')?.appendChild(popover);
+      slot.closest('.drink-row')?.appendChild(popover);
     }
 
     panel.textContent = credited === 0
