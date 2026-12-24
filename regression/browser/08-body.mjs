@@ -111,8 +111,39 @@ for (const [lb, sex] of [[200, 'male'], [150, 'female'], [240, 'male']]) {
     stated === assumed, `assumed ${assumed}% vs stated ${stated}%`);
 }
 
+// The explanations live behind an info mark rather than as standing prose, so
+// the card is not mostly paragraphs. They still say what they said.
+const noteState = id => A.ev(`(() => {
+  const pop = document.getElementById('${id}');
+  const btn = document.querySelector('[data-info-target="${id}"]');
+  if (!pop || !btn) return { present: false };
+  const r = pop.getBoundingClientRect();
+  return { present: true, open: !pop.classList.contains('hidden'), expanded: btn.getAttribute('aria-expanded'),
+    onScreen: r.left >= 0 && r.right <= window.innerWidth, text: pop.textContent.replace(/\\s+/g, ' ').trim() };
+})()`);
+await setBody(200, 'male', 5, 10);
+ok('BD.14 the height explanation is behind an info mark, shut until asked',
+  (await noteState('heightEffect')).present === true && (await noteState('heightEffect')).open === false,
+  JSON.stringify(await noteState('heightEffect')));
+await A.ev(`document.querySelector('[data-info-target="heightEffect"]').click()`);
+const heightNote = await noteState('heightEffect');
+ok('BD.15 tapping it shows the figure in use, fully on screen',
+  heightNote.open === true && heightNote.expanded === 'true' && heightNote.onScreen === true
+  && heightNote.text.includes(`${(rMale * 100).toFixed(0)}%`),
+  `onScreen=${heightNote.onScreen} ${heightNote.text}`);
+
+// One at a time: opening the measurements note puts the height one away.
+await A.ev(`document.querySelector('[data-info-target="compositionEffect"]').click()`);
+const compNote = await noteState('compositionEffect');
+ok('BD.16 opening another note closes the first, and it too is fully on screen',
+  compNote.open === true && compNote.onScreen === true && (await noteState('heightEffect')).open === false,
+  `onScreen=${compNote.onScreen} ${compNote.text}`);
+await A.ev(`document.body.click()`);
+ok('BD.17 and a tap elsewhere closes them all',
+  (await noteState('compositionEffect')).open === false && (await noteState('heightEffect')).open === false);
+
 const errs = A.errors();
-ok('BD.13 no page errors', errs.length === 0, errs.join(' | '));
+ok('BD.18 no page errors', errs.length === 0, errs.join(' | '));
 
 await A.ev(`localStorage.clear()`);
 await A.close();

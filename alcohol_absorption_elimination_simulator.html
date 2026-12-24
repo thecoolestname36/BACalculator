@@ -71,29 +71,35 @@
                 </select>
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="heightFt">Height <span class="text-slate-500 normal-case tracking-normal">(optional)</span></label>
-                <div class="flex gap-2">
-                  <div class="flex-1 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
-                    <input type="number" id="heightFt" step="1" min="3" max="8" placeholder="—" aria-label="Height, feet" class="bg-transparent text-xs text-white w-full focus:outline-none">
-                    <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">ft</span>
-                  </div>
-                  <div class="flex-1 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
-                    <input type="number" id="heightIn" step="1" min="0" max="11" placeholder="—" aria-label="Height, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
-                    <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">in</span>
-                  </div>
+            <div class="relative">
+              <div class="flex items-center gap-1.5 mb-1">
+                <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider" for="heightFt">Height <span class="text-slate-500 normal-case tracking-normal">(optional)</span></label>
+                <span class="info-note relative inline-flex items-center">
+                  <button type="button" data-info-target="heightEffect" onclick="toggleInfoNote(this)" aria-expanded="false" aria-label="What your height changes" class="w-4 h-4 shrink-0 rounded-full border border-slate-500 text-slate-300 hover:border-slate-300 hover:text-white text-[9px] font-bold leading-none flex items-center justify-center transition">i</button>
+                </span>
+              </div>
+              <div class="flex gap-2">
+                <div class="flex-1 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                  <input type="number" id="heightFt" step="1" min="3" max="8" placeholder="—" aria-label="Height, feet" class="bg-transparent text-xs text-white w-full focus:outline-none">
+                  <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">ft</span>
+                </div>
+                <div class="flex-1 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                  <input type="number" id="heightIn" step="1" min="0" max="11" placeholder="—" aria-label="Height, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
+                  <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">in</span>
                 </div>
               </div>
-              <div class="flex items-end">
-                <p id="heightEffect" class="text-[10px] text-slate-400 leading-snug">Add your height and the model estimates how much of your body the alcohol spreads into, instead of assuming an average for your sex.</p>
-              </div>
+              <span id="heightEffect" class="info-popover hidden absolute left-0 right-0 top-full mt-1 z-30 rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-2 text-[10px] font-normal normal-case tracking-normal leading-snug text-slate-200 shadow-xl"></span>
             </div>
             <!-- Tape measurements: optional, and they narrow the band when given -->
-            <div class="pt-2.5 border-t border-slate-800">
-              <div class="flex items-baseline justify-between mb-1.5">
-                <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider" for="measureNeck">Measurements <span class="text-slate-500 normal-case tracking-normal">(optional, inches)</span></label>
-                <span id="bodyFatReadout" class="text-[10px] font-semibold text-slate-500"></span>
+            <div class="relative pt-2.5 border-t border-slate-800">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider truncate" for="measureNeck">Measurements <span class="text-slate-500 normal-case tracking-normal">(optional, inches)</span></label>
+                  <span class="info-note relative inline-flex items-center">
+                    <button type="button" data-info-target="compositionEffect" onclick="toggleInfoNote(this)" aria-expanded="false" aria-label="What these measurements change" class="w-4 h-4 shrink-0 rounded-full border border-slate-500 text-slate-300 hover:border-slate-300 hover:text-white text-[9px] font-bold leading-none flex items-center justify-center transition">i</button>
+                  </span>
+                </div>
+                <span id="bodyFatReadout" class="text-[10px] font-semibold text-slate-400 shrink-0"></span>
               </div>
               <div class="grid grid-cols-3 gap-2">
                 <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
@@ -109,9 +115,8 @@
                   <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">hip</span>
                 </div>
               </div>
-              <p id="compositionEffect" class="text-[10px] text-slate-400 leading-snug mt-1.5">With a height, these estimate your body fat and narrow the range — alcohol spreads into lean tissue, not fat.</p>
+              <span id="compositionEffect" class="info-popover hidden absolute left-0 right-0 top-full mt-1 z-30 rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-2 text-[10px] font-normal normal-case tracking-normal leading-snug text-slate-200 shadow-xl"></span>
             </div>
-            <p class="text-[10px] text-slate-400">Without a height the presets are illustrative assumptions, not individualized physiological measurements.</p>
           </div>
 
           <h2 class="text-sm font-bold text-white uppercase tracking-wider">Drinks &amp; food</h2>
@@ -1769,7 +1774,7 @@
       height.textContent = !weightUsable
         ? 'Enter a weight the model can use, and your height refines how far the alcohol spreads.'
         : r.source === 'average'
-          ? `No height given, so this assumes an average one for your sex: alcohol spreads into ${pct(r.assumed)} of your body mass. Your own height replaces the assumption.`
+          ? `No height given, so this assumes an average one for your sex: alcohol spreads into ${pct(r.assumed)} of your body mass \u2014 an illustrative assumption, not a measurement of you. Your own height replaces it.`
           : `Using your build: alcohol spreads into ${pct(r.central)} of your body mass, against ${pct(r.assumed)} at an average height for your weight.`;
     }
 
@@ -1818,8 +1823,9 @@
       const name = (meal.label || 'food').trim() || 'food';
       const note = document.createElement('span');
       note.className = 'drink-food-note shrink-0 flex items-center';
+      const popoverId = `foodNote_${drink.rowIndex}`;
       note.innerHTML = `
-        <button type="button" onclick="toggleDrinkFoodNote(this)" aria-expanded="false"
+        <button type="button" data-info-target="${popoverId}" onclick="toggleInfoNote(this)" aria-expanded="false"
           aria-label="Why this drink is credited for food"
           class="w-5 h-5 rounded-full border border-blue-400/60 text-blue-300 hover:border-blue-300 hover:text-blue-100 text-[10px] font-bold leading-none flex items-center justify-center transition">i</button>`;
       slot.insertBefore(note, slot.firstChild);
@@ -1829,7 +1835,8 @@
       // covered the next entry's fields. Here it covers only the drink it is
       // about, and that drink's name and time stay visible above it.
       const popover = document.createElement('div');
-      popover.className = 'drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-blue-600/80 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-blue-100 shadow-xl';
+      popover.id = popoverId;
+      popover.className = 'info-popover drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-blue-600/80 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-blue-100 shadow-xl';
       popover.innerHTML = `<b class="text-white">${escapeHtml(Math.round((1 - factor) * 100))}% less alcohol</b> reaches your blood from this drink (&times;${factor.toFixed(2)}), because you ate ${escapeHtml(name)} ${escapeHtml(gap)} before it. The credit fades to nothing over 3 hours.`;
       slot.closest('.drink-row')?.appendChild(popover);
     }
@@ -1839,18 +1846,22 @@
       : 'Each drink is credited by how long after a meal it was poured, fading to nothing over 3 hours. Tap a drink\u2019s blue i for its own figure. The upper curve still assumes the food barely helped, because how much it helps is not something anyone can report.';
   }
 
-  function closeDrinkFoodNotes() {
-    for (const open of document.querySelectorAll('.drink-food-popover:not(.hidden)')) {
+  // Every explanation on the page works the same way: a small outlined i, and
+  // a panel it opens. The button names its panel by id rather than reaching
+  // through the DOM for it, so the two can sit wherever each layout needs —
+  // a drink's hangs off its card, a field's off its label.
+  function closeInfoNotes() {
+    for (const open of document.querySelectorAll('.info-popover:not(.hidden)')) {
       open.classList.add('hidden');
-      open.closest('.drink-row')?.querySelector('.drink-food-note button')?.setAttribute('aria-expanded', 'false');
+      document.querySelector(`[data-info-target="${open.id}"]`)?.setAttribute('aria-expanded', 'false');
     }
   }
 
-  function toggleDrinkFoodNote(btn) {
-    const popover = btn.closest('.drink-row')?.querySelector('.drink-food-popover');
+  function toggleInfoNote(btn) {
+    const popover = document.getElementById(btn.dataset.infoTarget);
     if (!popover) return;
     const wasOpen = !popover.classList.contains('hidden');
-    closeDrinkFoodNotes(); // one at a time
+    closeInfoNotes(); // one at a time
     if (!wasOpen) {
       popover.classList.remove('hidden');
       btn.setAttribute('aria-expanded', 'true');
@@ -2224,7 +2235,7 @@
   window.addSelectedPreset = addSelectedPreset;
   window.removeMealRow = removeMealRow;
   window.handleMealTimeChange = handleMealTimeChange;
-  window.toggleDrinkFoodNote = toggleDrinkFoodNote;
+  window.toggleInfoNote = toggleInfoNote;
 
   window.addEventListener('DOMContentLoaded', () => {
     loadPresets();
@@ -2236,8 +2247,8 @@
     }
     document.getElementById('genderFactor').addEventListener('change', onBodyEdit);
     // A tap anywhere else, or Escape, puts an open food note away.
-    document.addEventListener('click', e => { if (!e.target.closest('.drink-food-note, .drink-food-popover')) closeDrinkFoodNotes(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrinkFoodNotes(); });
+    document.addEventListener('click', e => { if (!e.target.closest('.info-note, .drink-food-note, .info-popover')) closeInfoNotes(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeInfoNotes(); });
     restoreBodyFromStorage();
     restoreMealsFromStorage();
     restoreDrinksFromStorage();
