@@ -19,6 +19,7 @@ This simplified educational simulation cannot measure or reliably predict an ind
 * **Flexible Drink Logging:** Add, clone, and manage customized drinks with adjustable volume (oz), ABV (%), and active start/finish windows.
 * **The List Is Remembered:** Drinks survive a refresh, stored as absolute instants so an evening reopened after midnight keeps its times rather than replaying them against today. Anything finishing further back than the 36-hour simulation horizon is dropped on load. A **Reset** button clears the list, arming on the first press and clearing on the second.
 * **Interactive Preset Management:** Four quick-select presets in one row — Beer, Wine, Shot, Food — or edit them via an integrated accordion drawer. A preset is a drink (volume and ABV) or food (a size); switching its type swaps the fields. Edits and the current selection are both remembered across visits.
+* **One Hue, One Meaning:** A drink is blue and food is amber wherever it appears — the preset row, the timeline list, and the chart, where drinking windows are faint blue bands and meals are amber markers at their minute.
 * **Uncertainty Envelope Modeling:** Renders an interactive Chart.js visualization capturing middle baseline estimates alongside upper and lower range boundaries to convey biological variation.
 * **Glanceable Summary Pods:** 
   * *Simulated Peak:* Highlights central model peaks alongside full physiological bounds.

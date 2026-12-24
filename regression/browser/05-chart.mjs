@@ -11,9 +11,12 @@ await A.waitFor(`bacChartInstance && bacChartInstance.data.labels.length > 0`);
 const shape = await A.ev(`({ sets: bacChartInstance.data.datasets.length, labels: bacChartInstance.data.labels.length, same: bacChartInstance.data.datasets.every(d => d.data.length === bacChartInstance.data.labels.length) })`);
 ok('CH.1 three curves, one value per label', shape.sets === 3 && shape.labels > 0 && shape.same, JSON.stringify(shape));
 
-// Where the plugin puts a drink's box, and whether amber paint is really there: red beats blue inside, not outside.
+// Where the plugin puts a drink's box, and whether its paint is really there.
+// One hue, one meaning: a drink's window is BLUE here because a drink is blue in
+// the list, and food is amber in both. So blue beats red inside the box and not
+// outside it — the reverse of the old amber boxes, which clashed with food.
 const probe = `(di => {
-  const o = bacChartInstance.options.plugins.drinkDurationBoxesPlugin;
+  const o = bacChartInstance.options.plugins.timelineMarkersPlugin;
   const d = o.drinks[di];
   const x = bacChartInstance.scales.x.getPixelForValue((d.startMinutes - o.timelineStart) / 5);
   const y = (bacChartInstance.scales.y.top + bacChartInstance.scales.y.bottom) / 2;
@@ -21,22 +24,41 @@ const probe = `(di => {
   return { x, inside: px(x + 3), outside: px(bacChartInstance.scales.x.right - 4) };
 })`;
 let box = await A.ev(`${probe}(0)`);
-ok('CH.2 the drink box is painted amber where the drink is, and not at the far right',
-  Number.isFinite(box.x) && box.inside.r > box.inside.b && box.outside.r <= box.outside.b, JSON.stringify(box));
+// The chart's own surface is slate, which is already blue-tinted, so "is it
+// blue" cannot separate the box from the background. What the box does is ADD
+// blue over it: measurably bluer inside than at the far right, and bluer than
+// it is red.
+ok('CH.2 the drink box lays blue over the background where the drink is, and not at the far right',
+  Number.isFinite(box.x) && box.inside.b > box.inside.r && box.inside.b > box.outside.b + 20, JSON.stringify(box));
+
+// Food is marked at its own minute, in amber: the colour it wears in the list.
+// Probed at the tab on the top edge, which is solid where the line is dashed.
+await A.ev(`selectPresetGroup('food'); addSelectedPreset('now'); selectPresetGroup('beer')`);
+await A.waitFor(`bacChartInstance.options.plugins.timelineMarkersPlugin.meals.length === 1`);
+const mealPaint = await A.ev(`(() => {
+  const o = bacChartInstance.options.plugins.timelineMarkersPlugin;
+  const x = bacChartInstance.scales.x.getPixelForValue((o.meals[0].startMinutes - o.timelineStart) / 5);
+  const y = bacChartInstance.scales.y.top + 3;
+  const p = document.getElementById('bacChart').getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data;
+  return { x, r: p[0], g: p[1], b: p[2] };
+})()`);
+ok('CH.2b a meal is marked in amber at its own minute, not blue like a drink',
+  Number.isFinite(mealPaint.x) && mealPaint.r > mealPaint.b && mealPaint.r > 120, JSON.stringify(mealPaint));
+await A.ev(`document.querySelectorAll('.meal-row').forEach(r => removeMealRow(r.id.split('_')[1]))`);
 
 // A drink off the 5-minute sample grid (20:07) still gets its box: positions come from minutes, not label lookup.
 await A.click('#planDrinkBtn');
 await A.setValue(`${row(1)} .drink-start`, '20:07');
-await A.waitFor(`bacChartInstance.options.plugins.drinkDurationBoxesPlugin.drinks.length === 2`);
+await A.waitFor(`bacChartInstance.options.plugins.timelineMarkersPlugin.drinks.length === 2`);
 box = await A.ev(`${probe}(1)`);
-ok('CH.3 a drink between samples is still painted at its minute', Number.isFinite(box.x) && box.inside.r > box.inside.b, JSON.stringify(box));
+ok('CH.3 a drink between samples is still painted at its minute', Number.isFinite(box.x) && box.inside.b > box.inside.r, JSON.stringify(box));
 
 // A long night: with enough alcohol the timeline passes 24 hours, so clock labels repeat. Each drink's box must still
 // sit at its own minute, in order, strictly to the right of the last.
 for (let i = 0; i < 6; i++) await A.click('#planDrinkBtn');
 await A.ev(`[...document.querySelectorAll('.drink-vol')].forEach(e => { e.value = '16'; }); [...document.querySelectorAll('.drink-abv')].forEach(e => { e.value = '12'; }); updateCalculations()`);
 const longNight = await A.ev(`(() => {
-  const o = bacChartInstance.options.plugins.drinkDurationBoxesPlugin;
+  const o = bacChartInstance.options.plugins.timelineMarkersPlugin;
   const xs = o.drinks.map(d => bacChartInstance.scales.x.getPixelForValue((d.startMinutes - o.timelineStart) / 5));
   return { xs, over24h: bacChartInstance.data.labels.length * 5 > 24 * 60, ordered: xs.every((x, i) => Number.isFinite(x) && (i === 0 || x > xs[i - 1])) };
 })()`);

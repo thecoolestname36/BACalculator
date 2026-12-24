@@ -120,7 +120,8 @@ way back. Revisit this at v1.0, when stored data starts having to survive releas
 | ID | Check |
 |---|---|
 | CH.1 | Three curves, one value per label |
-| CH.2 | The amber drink box is painted where the drink is, and not elsewhere (canvas pixels) |
+| CH.2 | The drink window lays blue over the background where the drink is, and not elsewhere (canvas pixels) |
+| CH.2b | A meal is marked in amber at its own minute, not blue like a drink |
 | CH.3 | A drink between the 5-minute samples is still painted at its minute (positions come from minutes, not label lookup) |
 | CH.4 | Past 24 hours every drink box is finite and in order (clock labels repeat; no label-collision jumps) |
 | CH.5 | The first tap on the canvas selects a point and the legend shows that point's exact value (no focusing tap first) |
@@ -129,6 +130,11 @@ way back. Revisit this at v1.0, when stored data starts having to survive releas
 | CH.8 | A horizontal drag scrubs the curve and the legend follows |
 | CH.9 | A mouse press reads the point immediately, without waiting for release |
 | CH.10 | No page errors |
+
+One hue, one meaning. A drink's window is blue on the chart because a drink is blue in the list, and food is amber in
+both — amber used to mark drinks here while marking food in the list, the same colour saying two opposite things. The
+chart surface is itself slate, so CH.2 cannot ask "is it blue": it asks whether the window *adds* blue over the
+background. The band is kept faint because it is context, not a series, and the central curve is blue too.
 
 CH.6–CH.8 exist because the canvas is `touch-action: pan-y`: the browser owns vertical drags and leaves horizontal
 ones to the page. A finger that starts on the chart and slides down to scroll must not drag the readout sideways with
