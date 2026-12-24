@@ -67,14 +67,27 @@ with elimination disabled, and the analytic Michaelis–Menten integral
 ---
 
 ## 🚀 Releasing
-The app is served by Cloudflare Pages (project `bacalculator`). `scripts/release.sh` copies the page to `publish/wwwroot/index.html`, checks it and, after asking, uploads it with `npx wrangler`. Production takes only a `release/v*` tag on `main`:
+The app is served by Cloudflare Pages (project `bacalculator`). `scripts/release.sh` copies the page to
+`publish/wwwroot/index.html`, checks it and, after asking, uploads it with `npx wrangler`. Production takes only a
+`release/v*` tag on `main`, and the script can cut and push that tag itself — so once the work is committed, a release
+is one command:
 
 ```bash
-git tag release/v0.1 && git push origin main release/v0.1
+scripts/release.sh --tag 0.2 --push
+```
+
+`--tag` accepts `0.2`, `v0.2` or `release/v0.2`. A tag already at HEAD is left alone, so re-running after a failed
+deploy is safe; one pointing at another commit is refused rather than moved. Doing the git side by hand still works:
+
+```bash
+git tag release/v0.2 && git push origin main release/v0.2
 scripts/release.sh
 ```
 
-Deploying needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in your shell, never in the repo. `--build-only` stops before the upload, `--branch preview` deploys a preview, and `--help` lists the rest.
+Deploying needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in your shell, never in the repo. `--build-only`
+stops before the upload, `--branch preview` deploys a preview, and `--help` lists the rest.
+
+Run the [regression suite](regression/REGRESSION.md) before releasing.
 
 ---
 
