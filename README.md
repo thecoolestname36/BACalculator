@@ -14,7 +14,7 @@ This simplified educational simulation cannot measure or reliably predict an ind
 ---
 
 ## ✨ Features
-* **Customizable User Profiles:** Input custom body weight (lbs) and biological sex factors, plus an **optional height** that replaces the sex-average distribution volume with one regressed on your own build.
+* **Customizable User Profiles:** Input custom body weight (lbs) and biological sex factors, plus an **optional height** that replaces the sex-average distribution volume with one regressed on your own build. All three are remembered across visits, so the optional height is entered once rather than every time; only values the model would accept are stored, and Reset leaves the profile alone.
 * **Flexible Drink Logging:** Add, clone, and manage customized drinks with adjustable volume (oz), ABV (%), and active start/finish windows.
 * **The List Is Remembered:** Drinks survive a refresh, stored as absolute instants so an evening reopened after midnight keeps its times rather than replaying them against today. Anything finishing further back than the 36-hour simulation horizon is dropped on load. A **Reset** button clears the list, arming on the first press and clearing on the second.
 * **Interactive Preset Management:** Quick-select common drink presets or edit them via an integrated accordion drawer.

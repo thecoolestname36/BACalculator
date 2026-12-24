@@ -81,8 +81,67 @@ ok('PE.12 it arms', (await resetState()).label === 'Sure?');
 await sleep(4600);
 ok('PE.13 and disarms itself if the second press never comes', (await resetState()).label === 'Reset' && await rows(A) === 1, JSON.stringify(await resetState()));
 
+// --- The body details: weight, sex and height, kept under their own key ------
+const BODY = 'bac_simulator_body';
+const bodyFields = () => A.ev(`({ weight: document.getElementById('bodyWeight').value, sex: document.getElementById('genderFactor').value, ft: document.getElementById('heightFt').value, inch: document.getElementById('heightIn').value })`);
+const setBody = async (lb, sex, ft, inch) => {
+  await A.setValue('#bodyWeight', String(lb));
+  await A.setValue('#genderFactor', sex);
+  await A.setValue('#heightFt', String(ft));
+  await A.setValue('#heightIn', String(inch));
+};
+
+await A.close();
+A = await open({ init: 'localStorage.clear()' });
+ok('PE.14 an untouched page stores no body details', await A.ev(`localStorage.getItem('${BODY}')`) === null);
+
+await setBody(165, 'female', 5, 4);
+const savedBody = await A.ev(`JSON.parse(localStorage.getItem('${BODY}'))`);
+ok('PE.15 editing the body details writes all of them to storage',
+  savedBody && savedBody.weightLb === 165 && savedBody.sex === 'female' && savedBody.heightFt === 5 && savedBody.heightIn === 4,
+  JSON.stringify(savedBody));
+
+await A.close();
+A = await open({ fresh: false });
+const restored = await bodyFields();
+ok('PE.16 they come back after a reload', restored.weight === '165' && restored.sex === 'female' && restored.ft === '5' && restored.inch === '4', JSON.stringify(restored));
+// The restored height must actually be in use, not just sitting in the field.
+await A.click('#addDrinkNowBtn');
+ok('PE.17 the restored height is the one the model uses',
+  (await A.ev(`document.getElementById('heightEffect').textContent`)).includes('Using your build'),
+  await A.ev(`document.getElementById('heightEffect').textContent`));
+
+// Reset is about the evening, not the person: it must not wipe the profile.
+await A.click('#resetDrinksBtn');
+await A.click('#resetDrinksBtn');
+const afterReset = await A.ev(`({ drinks: localStorage.getItem('${KEY}'), body: localStorage.getItem('${BODY}') })`);
+ok('PE.18 Reset clears the drinks and leaves the body details alone', afterReset.drinks === null && afterReset.body !== null, JSON.stringify(afterReset));
+
+// A height cleared on purpose stays cleared; a value the model refuses is not kept at all.
+await A.setValue('#heightFt', '');
+await A.setValue('#heightIn', '');
+const clearedHeight = await A.ev(`JSON.parse(localStorage.getItem('${BODY}'))`);
+await A.setValue('#bodyWeight', '9000');
+const refusedWeight = await A.ev(`JSON.parse(localStorage.getItem('${BODY}'))`);
+ok('PE.19 a cleared height is remembered as cleared, and a weight the model refuses is not stored',
+  clearedHeight.heightFt === undefined && clearedHeight.heightIn === undefined && refusedWeight.weightLb === undefined && refusedWeight.sex === 'female',
+  `${JSON.stringify(clearedHeight)} / ${JSON.stringify(refusedWeight)}`);
+
+// Rubbish or impossible values in storage are ignored rather than handed to the model.
+for (const [label, value] of [
+  ['rubbish', '"nope"'],
+  ['an out-of-range weight and an impossible height', `JSON.stringify({ weightLb: 9000, sex: 'nonsense', heightFt: 2, heightIn: 0 })`]
+]) {
+  await A.close();
+  A = await open({ init: `localStorage.setItem('${BODY}', ${value})` });
+  const fallback = await bodyFields();
+  ok(`PE.20 ${label} in body storage falls back to the defaults`,
+    fallback.weight === '200' && fallback.sex === 'male' && fallback.ft === '' && fallback.inch === '' && A.errors().length === 0,
+    `${JSON.stringify(fallback)} ${A.errors().join(' | ')}`);
+}
+
 const errs = A.errors();
-ok('PE.14 no page errors', errs.length === 0, errs.join(' | '));
+ok('PE.21 no page errors', errs.length === 0, errs.join(' | '));
 
 await A.ev(`localStorage.clear()`);
 await A.close();

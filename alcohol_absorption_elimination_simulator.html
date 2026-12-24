@@ -708,6 +708,61 @@
     suspendDrinkSave = false;
   }
 
+  // --- Saved body details ---------------------------------------------------
+  // Weight, sex and height are a standing profile rather than part of an
+  // evening, so they are kept separately from the drink list and the Reset
+  // button leaves them alone. Only usable values are written: a weight the
+  // model would refuse, or a height outside any believable range, is left out
+  // rather than stored and handed back on the next visit. A height cleared on
+  // purpose is remembered as cleared, so the page does not resurrect an old one.
+  const BODY_STORAGE_KEY = 'bac_simulator_body';
+
+  function saveBodyToStorage() {
+    try {
+      const body = { sex: document.getElementById('genderFactor').value };
+      const weight = Number.parseFloat(document.getElementById('bodyWeight').value);
+      if (Number.isFinite(weight) && weight >= 50 && weight <= 700) body.weightLb = weight;
+      if (getHeightCm() !== null) {
+        const ft = Number.parseFloat(document.getElementById('heightFt').value);
+        const inches = Number.parseFloat(document.getElementById('heightIn').value);
+        if (Number.isFinite(ft)) body.heightFt = ft;
+        if (Number.isFinite(inches)) body.heightIn = inches;
+      }
+      localStorage.setItem(BODY_STORAGE_KEY, JSON.stringify(body));
+    } catch (e) {}
+  }
+
+  function restoreBodyFromStorage() {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(BODY_STORAGE_KEY) ?? 'null');
+    } catch (e) {
+      saved = null;
+    }
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
+
+    const weight = Number(saved.weightLb);
+    if (Number.isFinite(weight) && weight >= 50 && weight <= 700) {
+      document.getElementById('bodyWeight').value = String(weight);
+    }
+    const sexSelect = document.getElementById('genderFactor');
+    if ([...sexSelect.options].some(option => option.value === saved.sex)) {
+      sexSelect.value = saved.sex;
+    }
+    // The pair is only taken if it reads as a real height together, so a stored
+    // half of one cannot leave the field holding something the model ignores.
+    const ft = Number(saved.heightFt), inches = Number(saved.heightIn);
+    const hasFt = Number.isFinite(ft) && saved.heightFt !== null;
+    const hasInches = Number.isFinite(inches) && saved.heightIn !== null;
+    if (hasFt || hasInches) {
+      const total = (hasFt ? ft : 0) * 12 + (hasInches ? inches : 0);
+      if (total >= 36 && total <= 96) {
+        if (hasFt) document.getElementById('heightFt').value = String(ft);
+        if (hasInches) document.getElementById('heightIn').value = String(inches);
+      }
+    }
+  }
+
   // Reset arms on the first press and clears on the second, so a stray tap does
   // not throw away an evening's worth of entries. It disarms itself after a few
   // seconds.
@@ -1400,10 +1455,14 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     loadPresets();
-    document.getElementById('bodyWeight').addEventListener('input', updateCalculations);
-    document.getElementById('genderFactor').addEventListener('change', updateCalculations);
-    document.getElementById('heightFt').addEventListener('input', updateCalculations);
-    document.getElementById('heightIn').addEventListener('input', updateCalculations);
+    // The body fields save on edit rather than from updateCalculations, so an
+    // untouched page stores nothing and only what the user actually set comes back.
+    const onBodyEdit = () => { saveBodyToStorage(); updateCalculations(); };
+    document.getElementById('bodyWeight').addEventListener('input', onBodyEdit);
+    document.getElementById('genderFactor').addEventListener('change', onBodyEdit);
+    document.getElementById('heightFt').addEventListener('input', onBodyEdit);
+    document.getElementById('heightIn').addEventListener('input', onBodyEdit);
+    restoreBodyFromStorage();
     restoreDrinksFromStorage();
     updateCalculations();
   });

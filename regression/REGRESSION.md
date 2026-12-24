@@ -141,7 +141,16 @@ and the regression shipped in v0.1. Touch now reads nothing on contact and waits
 | PE.9–PE.10 | The first press only arms it; the second clears the drinks, the storage and the pods, and hides it |
 | PE.11 | The list is still empty after a reload |
 | PE.12–PE.13 | It disarms itself if the second press never comes |
-| PE.14 | No page errors |
+| PE.14–PE.15 | An untouched page stores no body details; editing weight, sex or height writes all three |
+| PE.16–PE.17 | They come back after a reload, and the restored height is the one the model uses |
+| PE.18 | Reset clears the drinks and leaves the body details alone |
+| PE.19 | A cleared height stays cleared; a weight the model refuses is not stored |
+| PE.20 | Rubbish, an out-of-range weight or an impossible height in body storage falls back to the defaults |
+| PE.21 | No page errors |
+
+The body details live under their own key (`bac_simulator_body`) because they are a standing profile rather than part
+of an evening: Reset is about the drink list. Only values the model would accept are written, so a half-typed height
+or a weight outside 50–700 lb is left out rather than handed back on the next visit.
 
 ## 08-body (`browser/08-body.mjs`)
 
