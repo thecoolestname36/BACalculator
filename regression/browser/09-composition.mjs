@@ -118,9 +118,10 @@ const setMeal = async (hhmm, size) => {
   await A.setValue('[data-meal-index="0"] .meal-size', size);
 };
 
-// Food is added at the clock, exactly like the "+ Add now" button beside it:
-// a button that quietly picked a different time would be a guess to undo.
-await A.click('#addMealBtn');
+// Food is a preset like any other: select it and the same Add now button logs
+// it, at the clock, exactly as it would log a drink.
+await A.ev(`selectPresetGroup('food')`);
+await A.click('#addDrinkNowBtn');
 ok('CO.15 food is logged at the current time, like the drink button beside it',
   await meals() === 1 && (await A.ev(`document.querySelector('.meal-time').value`)) === '20:00',
   await A.ev(`document.querySelector('.meal-time').value`));
@@ -173,7 +174,7 @@ ok('CO.20 a meal eaten after a drink does not credit it', await shownPeak() === 
 // Two meals do not stack: the strongest still-working one wins.
 await setMeal('19:00', 'meal');
 const onlyDinner = await shownPeak();
-await A.click('#addMealBtn');
+await A.ev(`addMealRow()`);
 await A.setValue('[data-meal-index="1"] .meal-time', '19:45');
 await A.setValue('[data-meal-index="1"] .meal-size', 'snack');
 ok('CO.21 a later snack does not cancel the residue of an earlier meal',
@@ -203,7 +204,7 @@ ok('CO.23 food scales the dose and barely moves the peak, rather than delaying i
 // Standard drinks count what was poured, not what reaches the blood.
 const stdDrinks = () => A.ev(`document.getElementById('metricStandardDrinks').textContent`);
 const noFoodDrinks = await stdDrinks();
-await A.click('#addMealBtn');
+await A.ev(`addMealRow()`);
 await setMeal('20:00', 'meal');
 const expected = `${(16 * 29.5735 * 0.067 * 0.789 / 14).toFixed(1)} Std Drinks`;
 ok('CO.24 the standard-drinks pod counts what was poured, whatever was eaten',

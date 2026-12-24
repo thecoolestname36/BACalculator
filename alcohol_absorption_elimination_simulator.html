@@ -114,7 +114,7 @@
             <p class="text-[10px] text-slate-400">Without a height the presets are illustrative assumptions, not individualized physiological measurements.</p>
           </div>
 
-          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Drinks consumed</h2>
+          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Drinks &amp; food</h2>
 
 
           <!-- Drink Preset Card with Integrated Edit Toggle -->
@@ -128,16 +128,34 @@
             <div id="presetAccordionBody" class="p-3.5 space-y-3 bg-slate-950/60 border-t border-slate-800 hidden">
               <div class="grid grid-cols-12 gap-2">
                 <div class="col-span-6">
-                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1">Name</label>
+                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="editPresetLabel">Name</label>
                   <input type="text" id="editPresetLabel" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" oninput="updateActivePresetLive()">
                 </div>
-                <div class="col-span-3">
-                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1">Vol (oz)</label>
+                <div class="col-span-6">
+                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="editPresetKind">Type</label>
+                  <select id="editPresetKind" style="color-scheme: dark" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" onchange="updateActivePresetLive()">
+                    <option value="drink">Drink</option>
+                    <option value="food">Food</option>
+                  </select>
+                </div>
+              </div>
+              <div id="editDrinkFields" class="grid grid-cols-12 gap-2">
+                <div class="col-span-6">
+                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="editPresetVolume">Vol (oz)</label>
                   <input type="number" id="editPresetVolume" step="0.5" min="0.1" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" oninput="updateActivePresetLive()">
                 </div>
-                <div class="col-span-3">
-                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1">ABV (%)</label>
+                <div class="col-span-6">
+                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="editPresetAbv">ABV (%)</label>
                   <input type="number" id="editPresetAbv" step="0.1" min="0.1" max="100" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" oninput="updateActivePresetLive()">
+                </div>
+              </div>
+              <div id="editFoodFields" class="hidden grid grid-cols-12 gap-2">
+                <div class="col-span-12">
+                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="editPresetSize">Size</label>
+                  <select id="editPresetSize" style="color-scheme: dark" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" onchange="updateActivePresetLive()">
+                    <option value="snack">A snack</option>
+                    <option value="meal">A full meal</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -145,9 +163,8 @@
 
           <!-- Quick Actions: Add Next, Add Now & Reset -->
           <div class="flex items-center gap-2 pt-1">
-            <button id="planDrinkBtn" onclick="addDrinkRow('plan')" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add next</button>
-            <button id="addDrinkNowBtn" onclick="addDrinkRow('now')" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add now</button>
-            <button id="addMealBtn" onclick="addMealRow()" class="shrink-0 bg-amber-950/60 hover:bg-amber-900/50 text-amber-400 border border-amber-700/60 font-semibold text-xs py-3 px-3 rounded-xl transition" title="Log food at the current time, then set when you actually ate">+ Food</button>
+            <button id="planDrinkBtn" onclick="addSelectedPreset('plan')" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add next</button>
+            <button id="addDrinkNowBtn" onclick="addSelectedPreset('now')" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add now</button>
             <button id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden shrink-0 bg-slate-800 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-700 font-semibold text-xs py-3 px-3 rounded-xl transition" title="Clear every drink and meal">Reset</button>
           </div>
 
@@ -413,27 +430,39 @@
     boundsDurationStr: '—'
   };
 
+  // A preset is a drink or food. Both are added by the same two buttons, so the
+  // quick row is the one place you pick what you are logging.
   const DEFAULT_PRESETS = {
     craft_beer: { label: 'Craft Beer', volume: 16, abv: 6.7 },
     beer_can: { label: 'Beer Can', volume: 12, abv: 5.0 },
     wine: { label: 'Wine', volume: 5, abv: 12.0 },
-    shot: { label: 'Shot', volume: 1.5, abv: 40.0 }
+    shot: { label: 'Shot', volume: 1.5, abv: 40.0 },
+    food: { label: 'Food', kind: 'food', size: 'meal' }
   };
+  const isFoodPreset = p => !!p && p.kind === 'food';
 
   let presets = {};
   let selectedPresetKey = 'craft_beer';
 
-  // Validates data parsed from localStorage: must be a plain object whose
-  // entries have a non-empty label, positive volume, and ABV in (0, 100].
+  // Validates data parsed from localStorage. A drink entry needs a non-empty
+  // label, positive volume and ABV in (0, 100]; a food entry needs a label and
+  // a size the model knows.
   function sanitizePresets(parsed) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     const out = {};
     for (const [key, p] of Object.entries(parsed)) {
       if (!p || typeof p !== 'object') continue;
       const label = typeof p.label === 'string' ? p.label.trim() : '';
+      if (!label) continue;
+      if (p.kind === 'food') {
+        if (Object.prototype.hasOwnProperty.call(FOOD_SIZES, p.size)) {
+          out[key] = { label, kind: 'food', size: p.size };
+        }
+        continue;
+      }
       const volume = Number(p.volume);
       const abv = Number(p.abv);
-      if (label && Number.isFinite(volume) && volume > 0 && Number.isFinite(abv) && abv > 0 && abv <= 100) {
+      if (Number.isFinite(volume) && volume > 0 && Number.isFinite(abv) && abv > 0 && abv <= 100) {
         out[key] = { label, volume, abv };
       }
     }
@@ -451,6 +480,12 @@
       loaded = null;
     }
     presets = loaded || JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+    // Anyone who used the app before food was a preset has four saved drinks and
+    // would never see it. Give them the default one rather than hide the feature.
+    if (!Object.values(presets).some(isFoodPreset)) {
+      presets.food = { ...DEFAULT_PRESETS.food };
+      savePresetsToStorage();
+    }
     if (!presets[selectedPresetKey]) {
       selectedPresetKey = Object.keys(presets)[0] || 'craft_beer';
     }
@@ -475,21 +510,40 @@
   function loadActivePresetIntoInputs() {
     const p = presets[selectedPresetKey];
     if (!p) return;
+    const food = isFoodPreset(p);
     document.getElementById('editPresetLabel').value = p.label;
-    document.getElementById('editPresetVolume').value = p.volume;
-    document.getElementById('editPresetAbv').value = p.abv;
+    document.getElementById('editPresetKind').value = food ? 'food' : 'drink';
+    document.getElementById('editPresetVolume').value = food ? '' : p.volume;
+    document.getElementById('editPresetAbv').value = food ? '' : p.abv;
+    document.getElementById('editPresetSize').value = food ? p.size : DEFAULT_FOOD_SIZE;
+    document.getElementById('editDrinkFields').classList.toggle('hidden', food);
+    document.getElementById('editFoodFields').classList.toggle('hidden', !food);
   }
 
+  // Switching a preset between drink and food keeps whatever the other side had
+  // on screen, so a mis-click costs nothing: the fields are only read for the
+  // kind now selected.
   function updateActivePresetLive() {
+    const current = presets[selectedPresetKey];
+    if (!selectedPresetKey || !current) return;
     const label = document.getElementById('editPresetLabel').value.trim();
-    const volume = Number(document.getElementById('editPresetVolume').value);
-    const abv = Number(document.getElementById('editPresetAbv').value);
+    if (!label) return;
+    const kind = document.getElementById('editPresetKind').value;
+    document.getElementById('editDrinkFields').classList.toggle('hidden', kind === 'food');
+    document.getElementById('editFoodFields').classList.toggle('hidden', kind !== 'food');
 
-    if (selectedPresetKey && presets[selectedPresetKey] && label && volume > 0 && abv > 0) {
+    if (kind === 'food') {
+      const size = document.getElementById('editPresetSize').value;
+      if (!Object.prototype.hasOwnProperty.call(FOOD_SIZES, size)) return;
+      presets[selectedPresetKey] = { label, kind: 'food', size };
+    } else {
+      const volume = Number(document.getElementById('editPresetVolume').value);
+      const abv = Number(document.getElementById('editPresetAbv').value);
+      if (!(volume > 0) || !(abv > 0 && abv <= 100)) return;
       presets[selectedPresetKey] = { label, volume, abv };
-      savePresetsToStorage();
-      renderPresetsUI();
     }
+    savePresetsToStorage();
+    renderPresetsUI();
   }
 
   function renderPresetsUI() {
@@ -506,15 +560,20 @@
       btn.type = 'button';
       btn.onclick = () => selectPresetGroup(key);
       
+      // Food keeps the amber it has everywhere else, so the quick row says what
+      // kind of thing you are about to add before you add it.
+      const food = isFoodPreset(p);
       btn.className = `flex-1 px-1.5 py-1 text-left transition flex flex-col justify-center min-w-0 border-r border-slate-700/80 ${
-        isSelected 
-          ? 'bg-blue-600 text-white font-semibold' 
-          : 'bg-slate-900 text-slate-300 hover:bg-slate-800/80'
+        isSelected
+          ? (food ? 'bg-amber-600 text-white font-semibold' : 'bg-blue-600 text-white font-semibold')
+          : (food ? 'bg-amber-950/40 text-amber-200 hover:bg-amber-900/40' : 'bg-slate-900 text-slate-300 hover:bg-slate-800/80')
       }`;
-      
+      btn.setAttribute('aria-pressed', String(isSelected));
+
+      const detail = food ? FOOD_SIZES[p.size].label : `${p.volume}oz | ${p.abv}%`;
       btn.innerHTML = `
-        <span class="block text-[11px] font-bold leading-tight truncate text-slate-100">${escapeHtml(p.label)}</span>
-        <span class="block text-[9px] ${isSelected ? 'text-blue-100' : 'text-slate-400'} leading-tight truncate mt-0.5">${escapeHtml(p.volume)}oz | ${escapeHtml(p.abv)}%</span>
+        <span class="block text-[11px] font-bold leading-tight truncate ${food && !isSelected ? 'text-amber-100' : 'text-slate-100'}">${escapeHtml(p.label)}</span>
+        <span class="block text-[9px] ${isSelected ? 'text-white/80' : (food ? 'text-amber-300/80' : 'text-slate-400')} leading-tight truncate mt-0.5">${escapeHtml(detail)}</span>
       `;
       container.appendChild(btn);
     });
@@ -765,7 +824,10 @@
     const now = getCurTime();
     const rows = [...document.querySelectorAll('.drink-row')];
     
-    const activePreset = presets[selectedPresetKey] || DEFAULT_PRESETS.craft_beer;
+    // A food preset has no volume or ABV, so a drink added while one is selected
+    // (not through addSelectedPreset, which routes food away) takes the defaults.
+    const selected = presets[selectedPresetKey];
+    const activePreset = (selected && !isFoodPreset(selected)) ? selected : DEFAULT_PRESETS.craft_beer;
     let defaultStart, defaultFinish;
     let defaultVolume = customData.volume ?? activePreset.volume;
     let defaultAbv = customData.abv ?? activePreset.abv;
@@ -957,6 +1019,23 @@
       if (row.classList.contains('meal-row')) row.dataset.mealIndex = mealIndex++;
       else row.dataset.drinkIndex = drinkIndex++;
     }
+  }
+
+  /**
+   * The two quick buttons add whatever the preset row has selected, drink or
+   * food, so there is one place to say what you are logging. "Next" means after
+   * the last thing finishes; "now" means on the clock.
+   */
+  function addSelectedPreset(mode = 'plan') {
+    const preset = presets[selectedPresetKey];
+    if (!isFoodPreset(preset)) return addDrinkRow(mode);
+    let startDate = getCurTime();
+    if (mode === 'plan') {
+      const finishes = [...document.querySelectorAll('.drink-row')]
+        .map(row => row._prevFinishIso).filter(Boolean).map(iso => new Date(iso).getTime());
+      if (finishes.length) startDate = new Date(Math.max(...finishes));
+    }
+    addMealRow({ startDate, size: preset.size, label: preset.label });
   }
 
   function handleMealTimeChange(id) {
@@ -1928,6 +2007,7 @@
   window.toggleClearRangeDisplay = toggleClearRangeDisplay;
   window.handleResetDrinks = handleResetDrinks;
   window.addMealRow = addMealRow;
+  window.addSelectedPreset = addSelectedPreset;
   window.removeMealRow = removeMealRow;
   window.handleMealTimeChange = handleMealTimeChange;
 

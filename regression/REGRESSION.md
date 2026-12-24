@@ -92,12 +92,18 @@ count.
 
 | ID | Check |
 |---|---|
-| PS.1 | The four default presets |
+| PS.1 | The default presets, food among them |
 | PS.2 | Add now adds the selected preset |
 | PS.3–PS.5 | A live edit renames the button, is saved, and survives a reload |
 | PS.6 | localStorage `"null"` falls back to the defaults |
 | PS.7 | Invalid saved entries are dropped, valid ones kept |
-| PS.8 | No page errors |
+| PS.7b | A saved set with no food preset gains the default one |
+| PS.8–PS.10 | A drink preset can be redefined as food with a size; the editor swaps the fields and the button shows the size |
+| PS.11–PS.12 | Add now logs food when a food preset is selected, and a drink when a drink one is |
+| PS.13 | No page errors |
+
+PS.7b is the migration check. Food became a preset after the first releases, so a saved set of four drinks would
+never show it; the default food preset is added to any stored set that has none.
 
 ## 05-chart (`browser/05-chart.mjs`, needs the internet: Chart.js is a CDN script)
 
@@ -195,7 +201,7 @@ linearly to nothing over 180 minutes. The script writes both models out independ
 | CO.9–CO.12 | A missing hip, a waist at or under the neck, or no height falls back rather than guessing |
 | CO.13 | A body fat past what the equation was fitted on is refused |
 | CO.14 | The page's decay window and factors are the ones this script assumes |
-| CO.15 | A logged meal lands an hour before the first drink |
+| CO.15 | Food is a preset: selecting it makes Add now log food, at the clock |
 | CO.15b–CO.15d | The meal sorts into the one list by time, moves when retimed, and the drink rows renumber |
 | CO.16–CO.17 | A drink is credited by the gap since the meal, not in full, and its row shows its own factor |
 | CO.18–CO.19 | The credit fades with the gap and is gone by the window; a worn-off meal marks nothing and says so |
