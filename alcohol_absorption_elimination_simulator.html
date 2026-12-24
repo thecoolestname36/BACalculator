@@ -350,13 +350,13 @@
   // on the chart. Alcohol is the warm gold the chart has always drawn drinking
   // windows in; food is blue.
   //
-  // Both surfaces are opaque. Declared translucent they render as whatever
-  // sits behind them, and the preset row and the entry list sit on different
-  // panels, so the same declaration came out two different colours. They are
-  // also lifted about equally off the panel — 1.39:1 and 1.36:1 — so neither
-  // kind of entry looks heavier than the other.
-  const DRINK_SURFACE = 'bg-[#4d3910]';
-  const FOOD_SURFACE = 'bg-[#1b3a6b]';
+  // A row carries that colour on its edge rather than in its fill. A filled
+  // row is a lot of colour for something you may have ten of, and the fill was
+  // also fighting the fields sitting on top of it; an edge says the same thing
+  // quietly. The two are matched for weight against the row behind them —
+  // 8.3:1 and 7.0:1 — so neither kind of entry shouts louder than the other.
+  const DRINK_EDGE = 'border-amber-500/80';
+  const FOOD_EDGE = 'border-blue-400/80';
 
   // A meal is logged at a time, and its benefit fades as the stomach empties, so
   // each drink is credited by how long after the meal it was poured rather than
@@ -597,15 +597,15 @@
       // step darker than it used to be: the small second line failed at
       // blue-600.
       const food = isFoodPreset(p);
-      const tone = food
-        ? (isSelected
-            ? { box: 'bg-blue-700 font-semibold', label: 'text-white', detail: 'text-blue-200' }
-            : { box: `${FOOD_SURFACE} hover:bg-blue-800`, label: 'text-blue-100', detail: 'text-blue-300' })
-        : (isSelected
-            // Gold is a light hue, so the selected chip takes dark ink: white
-            // on amber-600 is 3.2:1, under the floor, where near-black is 6.6.
-            ? { box: 'bg-amber-600 font-semibold', label: 'text-black', detail: 'text-amber-950' }
-            : { box: `${DRINK_SURFACE} hover:bg-amber-800`, label: 'text-amber-100', detail: 'text-amber-300' });
+      // Only the selected preset wears a colour. Colouring them all turned the
+      // row into four competing blocks and said nothing about which was active.
+      // Gold is a light hue, so its chip takes dark ink: white on amber-600 is
+      // 3.2:1, under the floor, where near-black is 6.6:1.
+      const tone = !isSelected
+        ? { box: 'bg-slate-900 hover:bg-slate-800/80', label: 'text-slate-100', detail: 'text-slate-400' }
+        : food
+          ? { box: 'bg-blue-700 font-semibold', label: 'text-white', detail: 'text-blue-200' }
+          : { box: 'bg-amber-600 font-semibold', label: 'text-black', detail: 'text-amber-950' };
       btn.className = `flex-1 px-1.5 py-1 text-left transition flex flex-col justify-center min-w-0 border-r border-slate-700/80 ${tone.box}`;
       btn.setAttribute('aria-pressed', String(isSelected));
 
@@ -928,7 +928,7 @@
     card._prevStartIso = baseStartDate.toISOString();
     card._prevFinishIso = finishDate.toISOString();
 
-    card.className = `drink-row relative ${DRINK_SURFACE} border border-slate-700/80 rounded-xl p-3 transition shadow-sm`;
+    card.className = `drink-row relative bg-slate-900 border ${DRINK_EDGE} rounded-xl p-3 transition shadow-sm`;
     
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
@@ -997,8 +997,8 @@
     card._prevStartIso = startDate.toISOString();
     // A drink row with a different background, and nothing else: same grid, so
     // the time column lines up down the whole list, and the same border, labels
-    // and fields, so the blue fill is the one thing saying this is food.
-    card.className = `meal-row ${FOOD_SURFACE} border border-slate-700/80 rounded-xl p-3 transition shadow-sm`;
+    // and fields, so the blue edge is the one thing saying this is food.
+    card.className = `meal-row bg-slate-900 border ${FOOD_EDGE} rounded-xl p-3 transition shadow-sm`;
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
         <div class="col-span-10 space-y-1.5">
