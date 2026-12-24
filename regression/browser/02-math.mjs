@@ -138,6 +138,15 @@ ok('MA.14 standard drinks pod: 12 oz at 5% is 1.0', std === `${(beerG / 14).toFi
 // the band around it — both computed here, then fed to the engine. If the page
 // resolved r differently the pod checks below would disagree with these.
 const rNoHeight = seidl('male', 200, AVG_HEIGHT_CM.male);
+// Every member of both band edges, plus the corner each edge is meant to stay
+// inside, run here from the page's engine but combined by this file's own code.
+const MEMBERS = 5;
+const ellipse = (rEdge, vEdge) => Array.from({ length: MEMBERS }, (_, i) => {
+  const a = (Math.PI / 2) * (i / (MEMBERS - 1));
+  return { r: rNoHeight * Math.exp(Math.log(rEdge / rNoHeight) * Math.cos(a)),
+           v: VMAX.central * Math.exp(Math.log(vEdge / VMAX.central) * Math.sin(a)) };
+});
+const rUpEdge = rNoHeight * (1 - R_BAND_NO_HEIGHT), rLoEdge = rNoHeight * (1 + R_BAND_NO_HEIGHT);
 const engine = await A.ev(`(() => {
   const { drinks } = getDrinksData();
   const firstStart = Math.min(...drinks.map(d => d.startMinutes));
@@ -145,29 +154,48 @@ const engine = await A.ev(`(() => {
   const run = (r, v) => simulateCurve(drinks, 200 * ${LB_G}, r, v, firstStart - 60, lastFinish + 36 * 60, lastFinish);
   return {
     central: run(${rNoHeight}, ${VMAX.central}),
-    rUp:  run(${rNoHeight * (1 - R_BAND_NO_HEIGHT)}, ${VMAX.central}),
-    rLo:  run(${rNoHeight * (1 + R_BAND_NO_HEIGHT)}, ${VMAX.central}),
-    vUp:  run(${rNoHeight}, ${VMAX.upper}),
-    vLo:  run(${rNoHeight}, ${VMAX.lower}),
+    upper: ${JSON.stringify(ellipse(rUpEdge, VMAX.upper))}.map(p => run(p.r, p.v)),
+    lower: ${JSON.stringify(ellipse(rLoEdge, VMAX.lower))}.map(p => run(p.r, p.v)),
+    cornerUp: run(${rUpEdge}, ${VMAX.upper}),
+    cornerLo: run(${rLoEdge}, ${VMAX.lower}),
     firstStart
   };
 })()`);
-// The band is not the corner. r and Vmax are varied one at a time against the
-// central curve and their log deviations added in quadrature, which is a real
-// 95% interval rather than every parameter at its extreme at once. Recomputed
-// here from the single-parameter runs, independently of the page's own code.
-const rss = (centre, values, direction) => centre * Math.exp(direction * Math.hypot(
-  ...values.map(v => { const t = Math.log(v / centre); return direction > 0 ? Math.max(0, t) : Math.min(0, t); })));
-const bandPeak = d => rss(engine.central.peak, d > 0 ? [engine.rUp.peak, engine.vUp.peak] : [engine.rLo.peak, engine.vLo.peak], d);
+// The band is not the corner: the members sit on the 95% ellipse in r and Vmax,
+// so each is a real drinker rather than every parameter at its extreme at once.
+// The edge is the best of them at each instant — a curve someone could have,
+// which the quadrature of log deviations this replaced was not.
+const bandPeak = d => (d > 0 ? Math.max(...engine.upper.map(m => m.peak))
+                             : Math.min(...engine.lower.map(m => m.peak)));
 ok('MA.16b the band is inside the corner it replaced',
-  bandPeak(1) < engine.rUp.peak + (engine.vUp.peak - engine.central.peak) && bandPeak(1) > engine.central.peak,
-  `quadrature ${bandPeak(1).toFixed(4)} vs corner-ish ${(engine.rUp.peak + engine.vUp.peak - engine.central.peak).toFixed(4)}`);
+  bandPeak(1) < engine.cornerUp.peak && bandPeak(1) > engine.central.peak
+  && bandPeak(-1) > engine.cornerLo.peak && bandPeak(-1) < engine.central.peak,
+  `band ${bandPeak(-1).toFixed(4)}–${bandPeak(1).toFixed(4)} inside corner ${engine.cornerLo.peak.toFixed(4)}–${engine.cornerUp.peak.toFixed(4)}`);
 const peakPod = await A.ev(`document.getElementById('metricPeakCentral').textContent`);
 ok('MA.15 the peak pod equals the engine’s exact peak', peakPod === `${engine.central.peak.toFixed(3)}%`, `${peakPod} vs ${engine.central.peak.toFixed(3)}%`);
 const boundsPod = await A.ev(`document.getElementById('metricPeakBounds').textContent`);
-ok('MA.16 the peak bounds equal the quadrature band computed here',
+ok('MA.16 the peak bounds equal the ellipse envelope computed here',
   boundsPod === `(${bandPeak(-1).toFixed(3)}% – ${bandPeak(1).toFixed(3)}%)`, `${boundsPod} vs (${bandPeak(-1).toFixed(3)}% – ${bandPeak(1).toFixed(3)}%)`);
 ok('MA.17 the bounds bracket the central estimate', bandPeak(-1) < engine.central.peak && engine.central.peak < bandPeak(1));
+
+// The point of the change: the drawn edge is a real trajectory, so after its
+// peak it falls the way a BAC curve falls — no flattening and re-steepening.
+const edgeShape = await A.ev(`(() => {
+  const ds = bacChartInstance.data.datasets[0].data.filter(v => v > 1e-6);
+  const pk = ds.indexOf(Math.max(...ds));
+  let rises = 0, turns = 0, prev = null;
+  for (let i = pk + 2; i < ds.length; i++) {
+    if (ds[i] > ds[i - 1] * 1.000001) rises++;
+    const d2 = (ds[i] - ds[i - 1]) - (ds[i - 1] - ds[i - 2]);
+    const sg = d2 > 1e-9 ? 1 : d2 < -1e-9 ? -1 : 0;
+    if (!sg) continue;
+    if (prev !== null && sg !== prev) turns++;
+    prev = sg;
+  }
+  return { rises, turns, n: ds.length - pk };
+})()`);
+ok('MA.16c the upper edge falls smoothly after its peak, with no bump in the tail',
+  edgeShape.rises === 0 && edgeShape.turns <= 1, JSON.stringify(edgeShape));
 
 await A.click('#clearRangePod');
 const dur = await A.ev(`document.getElementById('metricClearCentral').textContent`);

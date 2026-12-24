@@ -88,8 +88,12 @@
               </div>
               <span id="heightEffect" class="info-popover hidden absolute left-0 right-0 top-full mt-1 z-30 rounded-lg border border-slate-600 bg-slate-950 px-2.5 py-2 text-[10px] font-normal normal-case tracking-normal leading-snug text-slate-200 shadow-xl"></span>
             </div>
-            <!-- Tape measurements: optional, and they narrow the band when given -->
-            <div class="relative pt-2.5 border-t border-slate-800">
+            <!-- Tape measurements: optional, and they narrow the band when given.
+                 No rule above them: they are the back half of the height block,
+                 not a section of their own. The Navy equation they feed needs a
+                 height as well, so without one they do nothing at all, and a
+                 line between the two invited reading them as independent. -->
+            <div class="relative">
               <div class="flex items-center justify-between gap-2 mb-1.5">
                 <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider truncate" for="measureNeck">Measurements <span class="text-slate-500 normal-case tracking-normal">(optional, inches)</span></label>
                 <span id="bodyFatReadout" class="text-[10px] font-semibold text-slate-400 shrink-0"></span>
@@ -995,9 +999,11 @@
       <div class="grid grid-cols-12 gap-2 items-center">
         <div class="col-span-10 space-y-1.5">
           <div class="grid grid-cols-12 gap-1.5">
-            <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
-              <input type="text" value="${escapeHtml(defaultPresetName)}" aria-label="Drink name" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
-              <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Name</span>
+            <div class="drink-head-slot col-span-6 flex items-center gap-1">
+              <div class="relative grow min-w-0 flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
+                <input type="text" value="${escapeHtml(defaultPresetName)}" aria-label="Drink name" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
+                <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Name</span>
+              </div>
             </div>
             <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
               <input type="time" value="${defaultStart}" aria-label="Drink start time" class="drink-start bg-transparent text-xs font-semibold text-blue-400 focus:outline-none w-full text-left" oninput="handleDrinkStartChange(${id});">
@@ -1503,51 +1509,74 @@
   }
 
   /**
-   * Combines one parameter's effect at a time into a band, instead of running
-   * every parameter at its extreme at once.
+   * How many trajectories make up a band edge. Each sits on the joint 95%
+   * ellipse, from all of the displacement in r, through both at once, to all of
+   * it in Vmax. Three is visibly tighter than the delta method it replaced;
+   * past five neither the peak nor the clear time moves at all.
+   */
+  const BAND_ELLIPSE_MEMBERS = 5;
+
+  /**
+   * The parameter pairs for one band edge: a quadrant of the 95% ellipse.
    *
-   * The corner is the wrong shape. Distribution volume, elimination rate and
-   * how much a meal helped are near enough independent, so the curve where all
-   * three are at their 2.5th percentile together is about a 1-in-1600 case, not
-   * the 1-in-40 the band is meant to describe. Each parameter is varied on its
-   * own against the central curve and the log deviations are added in
-   * quadrature (the delta method), which is a real 95% interval rather than a
-   * stack of worst cases. It is always inside the corner, since
-   * sqrt(a^2 + b^2) <= a + b.
+   * The corner is the wrong shape. Distribution volume and elimination rate are
+   * near enough independent, so the curve where both sit at their 2.5th
+   * percentile together is about a 1-in-1600 case, not the 1-in-40 the band is
+   * meant to describe. Scaling each parameter's log displacement by the cosine
+   * and sine of one angle keeps every member at the same Mahalanobis radius —
+   * a real 95% contour — and the whole set stays inside the corner, since
+   * cos and sin are never above 1.
    *
    * Independence is the assumption here, and it is an assumption: if lean mass
    * raised both r and the clearance rate together the extremes would co-occur
    * more often than this allows, and the band would be slightly too tight.
    */
-  function rssCombine(centre, values, direction) {
-    // Nothing to take a ratio against; fall back to the extreme of the set.
-    if (!(centre > 0)) return direction > 0 ? Math.max(centre, ...values) : Math.min(centre, ...values);
-    let sumSquares = 0;
-    for (const value of values) {
-      if (!(value > 0)) {
-        if (direction < 0) return 0; // one parameter alone takes this to zero
-        continue;
-      }
-      // Clamped to its own direction, so a parameter can only widen the side it
-      // belongs to: the bounds always bracket the central estimate.
-      const logRatio = Math.log(value / centre);
-      const own = direction > 0 ? Math.max(0, logRatio) : Math.min(0, logRatio);
-      sumSquares += own * own;
+  function bandEllipse(rCentral, rEdge, vmaxCentral, vmaxEdge) {
+    const logR = Math.log(rEdge / rCentral);
+    const logV = Math.log(vmaxEdge / vmaxCentral);
+    const points = [];
+    for (let i = 0; i < BAND_ELLIPSE_MEMBERS; i++) {
+      const angle = (Math.PI / 2) * (i / (BAND_ELLIPSE_MEMBERS - 1));
+      points.push({
+        r: rCentral * Math.exp(logR * Math.cos(angle)),
+        vmax: vmaxCentral * Math.exp(logV * Math.sin(angle))
+      });
     }
-    return centre * Math.exp(direction * Math.sqrt(sumSquares));
+    return points;
   }
 
-  /** A band edge shaped like a simulateCurve result, so callers cannot tell. */
-  function combineBand(central, edges, direction) {
-    const clears = edges.map(e => e.clearMinute);
+  /**
+   * A band edge shaped like a simulateCurve result, so callers cannot tell:
+   * the best of its members at every minute.
+   *
+   * This used to be done the other way round — the central curve multiplied,
+   * point by point, by the quadrature of the edge runs' log deviations. That is
+   * the right 95% figure at any single instant, but it is not a curve anyone
+   * could have, and it showed. The central curve passes the Michaelis-Menten
+   * knee hours before the edges do, and when it collapsed the multiplier had to
+   * soar to compensate; the product flattened, steepened and flattened again,
+   * putting a bump in the tail that no drinker has.
+   *
+   * Taking the best of real trajectories keeps what that method got right and
+   * drops what it got wrong. The peak is unchanged, because the member with all
+   * its displacement in r wins there; the clear time is within a few per cent,
+   * because the member with all of it in Vmax wins there. In between the
+   * envelope hands off between them, so every point on the line is a BAC that
+   * some member of the population could actually have had.
+   */
+  function envelopeBand(members, direction) {
+    const pick = direction > 0 ? Math.max : Math.min;
+    const clears = members.map(m => m.clearMinute);
     return {
-      peak: rssCombine(central.peak, edges.map(e => e.peak), direction),
-      clearMinute: (central.clearMinute === null || clears.some(c => c === null))
-        ? null
-        : Math.round(rssCombine(central.clearMinute, clears, direction)),
-      samples: central.samples.map((sample, i) => ({
+      // Equal to the envelope's own highest sample, but read from the members,
+      // which track the peak every minute rather than every fifth one.
+      peak: pick(...members.map(m => m.peak)),
+      peakMinute: members.reduce((best, m) =>
+        (direction > 0 ? m.peak > best.peak : m.peak < best.peak) ? m : best).peakMinute,
+      clearMinute: clears.some(c => c === null) ? null : pick(...clears),
+      samples: members[0].samples.map((sample, i) => ({
         minute: sample.minute,
-        bac: rssCombine(sample.bac, edges.map(e => e.samples[i].bac), direction)
+        bac: pick(...members.map(m => m.samples[i].bac))
       }))
     };
   }
@@ -1840,11 +1869,14 @@
   // Says what the logged meals did, and marks each credited drink with how much
   // and from which meal. The note used to sit under the drink's fields, which
   // made the row taller whenever food applied and made the list jump about as
-  // meals moved. It is an outlined info mark on the second line now, ahead of
-  // the volume, with the finish field giving up the width for it rather than
-  // the row gaining height — so a row is the same height whether or not food
-  // reached it. Outlined rather than filled: it opens a note, it is not an
-  // action on the drink like the clone and delete buttons beside it.
+  // meals moved. It is an outlined info mark beside the name now, on the head
+  // row, which has width to give: it sat ahead of the volume on the second row
+  // before, and that row is three fields in a phone's width with nothing to
+  // spare. The name field gives up the space instead, so a row is still the
+  // same height whether or not food reached it, and the start time stays in
+  // the column it shares with every meal row below. Outlined rather than
+  // filled: it opens a note, it is not an action on the drink like the clone
+  // and delete buttons beside it.
   function renderFoodPanel(meals, drinks, bandIndex) {
     const panel = document.getElementById('foodEffect');
     for (const node of document.querySelectorAll('.drink-food-note, .drink-food-popover')) node.remove();
@@ -1860,7 +1892,7 @@
       const { factor, meal } = strongestFoodEffect(meals, drink, bandIndex);
       if (!(factor < 1) || !meal) continue;
       credited++;
-      const slot = document.querySelector(`[data-drink-index="${drink.rowIndex}"] .drink-meta-slot`);
+      const slot = document.querySelector(`[data-drink-index="${drink.rowIndex}"] .drink-head-slot`);
       if (!slot) continue;
       const gap = formatGapShort(drink.startMinutes - meal.startMinutes);
       const name = (meal.label || 'food').trim() || 'food';
@@ -1873,13 +1905,14 @@
           class="w-5 h-5 rounded-full border border-blue-400/60 text-blue-300 hover:border-blue-300 hover:text-blue-100 text-[10px] font-bold leading-none flex items-center justify-center transition">i</button>`;
       slot.insertBefore(note, slot.firstChild);
 
-      // Inside its own card, over its own second field row. Anchored to the
-      // button it ran off the left of a phone screen; hung below the card it
-      // covered the next entry's fields. Here it covers only the drink it is
-      // about, and that drink's name and time stay visible above it.
+      // Inside its own card, over its own fields. Anchored to the button it ran
+      // off the left of a phone screen; hung below the card it covered the next
+      // entry's fields. Here it covers only the drink it is about. It clears
+      // the left edge by the width of the mark, so the mark it belongs to stays
+      // lit beside it rather than disappearing under the panel it just opened.
       const popover = document.createElement('div');
       popover.id = popoverId;
-      popover.className = 'info-popover drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-blue-600/80 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-blue-100 shadow-xl';
+      popover.className = 'info-popover drink-food-popover hidden absolute left-9 right-2 bottom-2 z-30 rounded-lg border border-blue-600/80 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-blue-100 shadow-xl';
       popover.innerHTML = `<b class="text-white">${escapeHtml(Math.round((1 - factor) * 100))}% less alcohol</b> reaches your blood from this drink (&times;${factor.toFixed(2)}), because you ate ${escapeHtml(name)} ${escapeHtml(gap)} before it. The credit fades to nothing over 3 hours.`;
       slot.closest('.drink-row')?.appendChild(popover);
     }
@@ -1971,23 +2004,23 @@
     // The three curves differ only in which end of each range they take, and
     // they are consistent about it: the upper curve is the least body water, the
     // slowest clearance and the food that helped least, all at once.
-    // The band combines the distribution volume and the elimination rate in
-    // quadrature, around a baseline that already carries this edge's food
-    // assumption.
+    // The band edge is the envelope of trajectories spread over the 95% ellipse
+    // in distribution volume and elimination rate, every one of them carrying
+    // this edge's food assumption.
     //
-    // Food is deliberately NOT one of the quadrature terms. r and Vmax are
-    // population distributions — real variation, measured, that averaging is
-    // the right way to combine. The food spread is not: it is how little the
-    // model is willing to believe an unverifiable self-report. Treating that as
-    // a sampling distribution would let someone lower their own worst case by
-    // saying they ate, which is the one thing this input must never do. So it
-    // stays at the edge, and the worst case still assumes the meal barely
-    // helped.
+    // Food is deliberately NOT one of the parameters the ellipse spans. r and
+    // Vmax are population distributions — real variation, measured, that
+    // averaging is the right way to combine. The food spread is not: it is how
+    // little the model is willing to believe an unverifiable self-report.
+    // Treating that as a sampling distribution would let someone lower their
+    // own worst case by saying they ate, which is the one thing this input
+    // must never do. So it stays at the edge, and the worst case still assumes
+    // the meal barely helped.
     const run = (rv, vv, fv) => simulateCurve(
       drinks, bodyWeightGrams, rv, vv, timelineStart, timelineEnd, lastFinish, fv);
-    const edgeFor = (food, direction, rEdge, vEdge) => combineBand(
-      run(r.central, VMAX_PER_HOUR.central, food),
-      [run(rEdge, VMAX_PER_HOUR.central, food), run(r.central, vEdge, food)],
+    const edgeFor = (food, direction, rEdge, vEdge) => envelopeBand(
+      bandEllipse(r.central, rEdge, VMAX_PER_HOUR.central, vEdge)
+        .map(p => run(p.r, p.vmax, food)),
       direction);
     const central = run(r.central, VMAX_PER_HOUR.central, foodCentral);
     const upper = edgeFor(foodUpper, 1, r.upper, VMAX_PER_HOUR.upper);

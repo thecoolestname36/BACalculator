@@ -184,14 +184,15 @@ ok('CO.15d the drink rows are renumbered as they move',
 await A.ev(`removeDrinkRow(document.querySelector('[data-drink-index="1"]').id.split('_')[1])`);
 await A.setValue('[data-meal-index="0"] .meal-time', '19:00');
 
-// The food mark takes width from a row that was already tight. On the
-// narrowest phone this has to work on, with the widest realistic volume, no
-// field in that row may clip: measured against what each one's own content
-// needs, not eyeballed. Two separate overflows have shipped from this row.
+// The food mark takes width from the head row now, but the row it used to sit
+// in is still three fields in a phone's width. On the narrowest phone this has
+// to work on, with the widest realistic volume, no field in either row may
+// clip: measured against what each one's own content needs, not eyeballed.
+// Two separate overflows have shipped from the second row.
 await A.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 1400, deviceScaleFactor: 1, mobile: true });
 await A.setValue('.drink-row .drink-vol', '1.5');
-const fits = await A.ev(`(() => {
-  const slot = document.querySelector('.drink-row .drink-meta-slot');
+const fitsIn = async sel => A.ev(`(() => {
+  const slot = document.querySelector('.drink-row ${sel}');
   if (!slot) return { ok: false, why: 'no slot' };
   const probe = document.createElement('span');
   document.body.appendChild(probe);
@@ -209,8 +210,23 @@ const fits = await A.ev(`(() => {
   probe.remove();
   return { ok: tight.every(t => t.w >= t.need && !t.over), tight };
 })()`);
-ok('CO.17f at 360px the food mark does not squeeze any field in the row past its content',
-  fits.ok === true, JSON.stringify(fits.tight));
+const fitsHead = await fitsIn('.drink-head-slot'), fitsMeta = await fitsIn('.drink-meta-slot');
+ok('CO.17f at 360px the food mark does not squeeze any field in either row past its content',
+  fitsHead.ok === true && fitsMeta.ok === true,
+  `head ${JSON.stringify(fitsHead.tight)} meta ${JSON.stringify(fitsMeta.tight)}`);
+
+// The mark lives beside the name, and the start time still lines up with the
+// Eaten field of every meal row: that column is shared down the whole list.
+const columnsLine = await A.ev(`(() => {
+  const d = document.querySelector('.drink-row .drink-start')?.closest('div');
+  const m = document.querySelector('.meal-row .meal-time')?.closest('div');
+  if (!d || !m) return { ok: false, why: 'missing row' };
+  const a = d.getBoundingClientRect(), b = m.getBoundingClientRect();
+  return { ok: Math.abs(a.left - b.left) <= 1 && Math.abs(a.right - b.right) <= 1,
+    drink: Math.round(a.left), meal: Math.round(b.left) };
+})()`);
+ok('CO.17g the mark beside the name leaves the time column aligned with the meal rows',
+  columnsLine.ok === true, JSON.stringify(columnsLine));
 await A.setValue('.drink-row .drink-vol', '16');
 await A.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1100, deviceScaleFactor: 1, mobile: false });
 
@@ -259,6 +275,17 @@ ok('CO.17b tapping it opens the figure, naming the meal and the gap, fully on sc
 ok('CO.17c opening it does not change the row height', await rowHeight() === creditedHeight, `${creditedHeight}px`);
 await A.ev(`document.body.click()`);
 ok('CO.17d a tap elsewhere puts it away', (await noteState()).open === false);
+
+// The panel must not swallow the mark that opens it, now that both are on the
+// head row: an open note with its own control hidden under it reads as stuck.
+await A.ev(`document.querySelector('.drink-row .drink-food-note button').click()`);
+const markClear = await A.ev(`(() => {
+  const b = document.querySelector('.drink-row .drink-food-note button').getBoundingClientRect();
+  const p = document.querySelector('.drink-row .drink-food-popover').getBoundingClientRect();
+  return { ok: p.left >= b.right, mark: Math.round(b.right), panel: Math.round(p.left) };
+})()`);
+ok('CO.17h the open note clears the mark that opened it', markClear.ok === true, JSON.stringify(markClear));
+await A.ev(`document.body.click()`);
 
 // The height must also match a row that food never reached.
 await setMeal('17:00', 'meal');            // out of the window, so no note at all
