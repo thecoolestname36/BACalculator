@@ -225,7 +225,7 @@
         <div class="pb-3 border-b border-slate-700/60">
           <div class="space-y-1.5 text-xs text-slate-300">
             <div class="flex items-center space-x-2.5">
-              <span class="w-3 h-3 rounded-full bg-rose-500/90 shrink-0"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-600/85 shrink-0"></span>
               <div class="flex items-center space-x-2">
                 <span id="legendValUpper" class="font-bold text-white w-14 inline-block">0.000%</span>
                 <span class="text-slate-300"><b>Upper range boundary:</b> slower elimination estimate</span>
@@ -345,17 +345,18 @@
   // sit on different panels, so the same declaration came out two different
   // colours. Opaque, it is the same everywhere.
   //
-  // It is also deliberately vivid. The first version sat at 1.03:1 against the
-  // slate of a drink row — the same lightness, differing by hue alone, which
-  // reads as washed out — and the second was a heavy orange-brown at 23 degrees
-  // of hue. This is 41 degrees, yellower and brighter, and 2.1:1 against a
-  // drink row: food is a different weight on the page as well as a different
-  // colour, which is fair, since logging it moves the curve.
+  // Food's colour, and why it is violet.
   //
-  // Yellow is a lighter hue than orange, so the small second line on the preset
-  // had to come up with it: amber-500 falls to 3.9:1 here, under the floor,
-  // where amber-300 is 5.8:1. The label stays amber-100 at 7.5:1.
-  const FOOD_SURFACE = 'bg-[#66490a]';
+  // It was amber, which is the caution colour — wrong for the one thing in the
+  // model that helps. It cannot be green: that is the lower curve, the faster
+  // clearance. It cannot be grey: lighter than a drink row reads as selected or
+  // disabled, and darker is invisible against the panel. Violet is what is
+  // left, and it carries no warning.
+  //
+  // Lifted 1.7:1 over a drink row, so food has a different weight on the page
+  // as well as a different hue — fair, since logging it moves the curve. Text
+  // over it clears the floor: the label at 9:1, the line under it at 5.8:1.
+  const FOOD_SURFACE = 'bg-[#44356b]';
 
   // A meal is logged at a time, and its benefit fades as the stomach empties, so
   // each drink is credited by how long after the meal it was poured rather than
@@ -590,18 +591,16 @@
       btn.onclick = () => selectPresetGroup(key);
       
       // A food preset wears the meal row's own fill, so the quick row and the
-      // list read as one thing; selected, the row's amber accent becomes that
-      // fill. No left edge here — in a row of equal buttons a heavy bar reads
-      // as a divider between two of them rather than as part of one. Amber is
-      // a light hue, so the selected chip takes dark ink rather than the white
-      // a drink uses — white on amber-600 is 3.2:1, under the floor, where
-      // near-black is 6.6:1. Blue is one step darker than it was for the same
-      // reason: the small second line failed at blue-600.
+      // list read as one thing; selected, it steps up to a brighter violet. No
+      // left edge here — in a row of equal buttons a heavy bar reads as a
+      // divider between two of them rather than as part of one. Blue is one
+      // step darker than it used to be: the small second line failed at
+      // blue-600.
       const food = isFoodPreset(p);
       const tone = food
         ? (isSelected
-            ? { box: 'bg-amber-600 font-semibold', label: 'text-black', detail: 'text-amber-950' }
-            : { box: `${FOOD_SURFACE} hover:bg-amber-800/60`, label: 'text-amber-100', detail: 'text-amber-300' })
+            ? { box: 'bg-violet-700 font-semibold', label: 'text-white', detail: 'text-violet-200' }
+            : { box: `${FOOD_SURFACE} hover:bg-violet-800`, label: 'text-violet-100', detail: 'text-violet-300' })
         : (isSelected
             ? { box: 'bg-blue-700 font-semibold', label: 'text-white', detail: 'text-blue-200' }
             : { box: 'bg-slate-900 hover:bg-slate-800/80', label: 'text-slate-100', detail: 'text-slate-400' });
@@ -996,7 +995,7 @@
     card._prevStartIso = startDate.toISOString();
     // A drink row with a different background, and nothing else: same grid, so
     // the time column lines up down the whole list, and the same border, labels
-    // and fields, so the amber fill is the one thing saying this is food.
+    // and fields, so the violet fill is the one thing saying this is food.
     card.className = `meal-row ${FOOD_SURFACE} border border-slate-700/80 rounded-xl p-3 transition shadow-sm`;
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
@@ -1581,9 +1580,10 @@
   // label strings only exist on the sample grid and repeat across days.
   // What happened, and when: the drink windows and the meals, drawn behind the
   // curves. One hue, one meaning — these wear the same colours their rows do in
-  // the list, blue for a drink and amber for food, so the chart and the list
-  // say the same thing. Amber used to mark drinks here while it marked food in
-  // the list, which was the same colour meaning two opposite things.
+  // the list: blue for a drink's window, because a drink is blue in the list.
+  // Amber used to mark drinks here while marking food in the list, which was
+  // the same colour meaning two opposite things. Food's own marker is below,
+  // and is neutral for a reason given there.
   const timelineMarkersPlugin = {
     id: 'timelineMarkersPlugin',
     beforeDraw(chart, args, options) {
@@ -1624,10 +1624,18 @@
 
       // A meal is an instant, not a window, so it is a line rather than a band,
       // with a tab at the top that stays visible where the curves cross it.
+      //
+      // Neutral, not food's violet. The plot already spends amber, blue and
+      // emerald on the three curves, and every remaining hue collides with one
+      // of them — violet against blue is ΔE 13.5 even for normal vision, below
+      // the floor of 15. So here food is an annotation rather than a fourth
+      // series, and a reference line claiming no hue cannot clash with any.
+      // Its form carries the identity instead: alone in being vertical, and
+      // alone in having a tab.
       mealsData.forEach((meal) => {
         const x = xOf(meal.startMinutes);
         if (!Number.isFinite(x)) return;
-        ctx.strokeStyle = 'rgba(217, 119, 6, 0.85)';            // amber-600, the food colour
+        ctx.strokeStyle = 'rgba(212, 212, 216, 0.75)';          // zinc-300
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
@@ -1635,7 +1643,7 @@
         ctx.lineTo(x, bottomY);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(217, 119, 6, 0.95)';
+        ctx.fillStyle = 'rgba(228, 228, 231, 0.95)';
         ctx.fillRect(x - 3, topY, 6, 6);
       });
       ctx.restore();
@@ -1777,7 +1785,7 @@
       note.innerHTML = `
         <button type="button" onclick="toggleDrinkFoodNote(this)" aria-expanded="false"
           aria-label="Why this drink is credited for food"
-          class="w-5 h-5 -m-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 text-[10px] font-black leading-none flex items-center justify-center transition">i</button>`;
+          class="w-5 h-5 -m-0.5 rounded-full bg-violet-500/25 hover:bg-violet-500/40 text-violet-200 text-[10px] font-black leading-none flex items-center justify-center transition">i</button>`;
       pill.appendChild(note);
 
       // Inside its own card, over its own second field row. Anchored to the
@@ -1785,14 +1793,14 @@
       // covered the next entry's fields. Here it covers only the drink it is
       // about, and that drink's name and time stay visible above it.
       const popover = document.createElement('div');
-      popover.className = 'drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-amber-700/70 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-amber-100 shadow-xl';
+      popover.className = 'drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-violet-600/80 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-violet-100 shadow-xl';
       popover.innerHTML = `<b class="text-white">${escapeHtml(Math.round((1 - factor) * 100))}% less alcohol</b> reaches your blood from this drink (&times;${factor.toFixed(2)}), because you ate ${escapeHtml(name)} ${escapeHtml(gap)} before it. The credit fades to nothing over 3 hours.`;
       pill.closest('.drink-row')?.appendChild(popover);
     }
 
     panel.textContent = credited === 0
       ? 'No drink here is close enough to a meal to be credited for it: food is taken to have worn off after 3 hours.'
-      : 'Each drink is credited by how long after a meal it was poured, fading to nothing over 3 hours. Tap a drink\u2019s amber i for its own figure. The upper curve still assumes the food barely helped, because how much it helps is not something anyone can report.';
+      : 'Each drink is credited by how long after a meal it was poured, fading to nothing over 3 hours. Tap a drink\u2019s violet i for its own figure. The upper curve still assumes the food barely helped, because how much it helps is not something anyone can report.';
   }
 
   function closeDrinkFoodNotes() {
@@ -1981,7 +1989,7 @@
           {
             label: 'Upper range boundary',
             data: upperData,
-            borderColor: 'rgba(244, 63, 94, 0.8)',
+            borderColor: 'rgba(217, 119, 6, 0.7)',
             borderWidth: 1.5,
             borderDash: [3, 4],
             fill: false,

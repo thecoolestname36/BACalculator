@@ -121,7 +121,7 @@ way back. Revisit this at v1.0, when stored data starts having to survive releas
 |---|---|
 | CH.1 | Three curves, one value per label |
 | CH.2 | The drink window lays blue over the background where the drink is, and not elsewhere (canvas pixels) |
-| CH.2b | A meal is marked in amber at its own minute, not blue like a drink |
+| CH.2b | A meal is marked at its own minute, neutral and bright, not blue like a drink |
 | CH.3 | A drink between the 5-minute samples is still painted at its minute (positions come from minutes, not label lookup) |
 | CH.4 | Past 24 hours every drink box is finite and in order (clock labels repeat; no label-collision jumps) |
 | CH.5 | The first tap on the canvas selects a point and the legend shows that point's exact value (no focusing tap first) |
@@ -132,9 +132,10 @@ way back. Revisit this at v1.0, when stored data starts having to survive releas
 | CH.10 | No page errors |
 
 One hue, one meaning. A drink's window is blue on the chart because a drink is blue in the list, and food is amber in
-both, and nothing else is: the upper band curve is rose (validated against blue and emerald for colour-vision
-separation and contrast) so amber belongs to food alone. Amber used to mark drinks here while marking food in the
-list, the same colour saying two opposite things. The
+both. Amber used to mark drinks here while marking food in the list, the same colour saying two opposite things.
+Food is violet in the list and a neutral annotation on the plot: the three curves already spend amber, blue and
+emerald, and every remaining hue fails against one of them, so the marker claims no hue and CH.2b checks it is
+neutral and bright rather than checking a colour. The
 chart surface is itself slate, so CH.2 cannot ask "is it blue": it asks whether the window *adds* blue over the
 background. The band is kept faint because it is context, not a series, and the central curve is blue too.
 

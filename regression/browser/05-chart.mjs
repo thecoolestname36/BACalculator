@@ -32,8 +32,12 @@ let box = await A.ev(`${probe}(0)`);
 ok('CH.2 the drink box lays blue over the background where the drink is, and not at the far right',
   Number.isFinite(box.x) && box.inside.b > box.inside.r && box.inside.b > box.outside.b + 20, JSON.stringify(box));
 
-// Food is marked at its own minute, in amber: the colour it wears in the list.
-// Probed at the tab on the top edge, which is solid where the line is dashed.
+// Food is marked at its own minute, as a NEUTRAL annotation rather than a
+// fourth series. The plot already spends amber, blue and emerald on the three
+// curves and every remaining hue collides with one of them, so food's marker
+// claims no hue and carries its identity in its form instead: alone in being
+// vertical, alone in having a tab. Probed at that tab, which is solid where
+// the line is dashed.
 await A.ev(`selectPresetGroup('food'); addSelectedPreset('now'); selectPresetGroup('beer')`);
 await A.waitFor(`bacChartInstance.options.plugins.timelineMarkersPlugin.meals.length === 1`);
 await sleep(250);
@@ -44,8 +48,10 @@ const mealPaint = await A.ev(`(() => {
   const p = document.getElementById('bacChart').getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data;
   return { x, r: p[0], g: p[1], b: p[2] };
 })()`);
-ok('CH.2b a meal is marked in amber at its own minute, not blue like a drink',
-  Number.isFinite(mealPaint.x) && mealPaint.r > mealPaint.b && mealPaint.r > 120, JSON.stringify(mealPaint));
+const spread = Math.max(mealPaint.r, mealPaint.g, mealPaint.b) - Math.min(mealPaint.r, mealPaint.g, mealPaint.b);
+ok('CH.2b a meal is marked at its own minute, neutral and bright, not blue like a drink',
+  Number.isFinite(mealPaint.x) && spread <= 14 && Math.min(mealPaint.r, mealPaint.g, mealPaint.b) >= 170,
+  `${JSON.stringify(mealPaint)} channel spread ${spread}`);
 await A.ev(`document.querySelectorAll('.meal-row').forEach(r => removeMealRow(r.id.split('_')[1]))`);
 
 // A drink off the 5-minute sample grid (20:07) still gets its box: positions come from minutes, not label lookup.
