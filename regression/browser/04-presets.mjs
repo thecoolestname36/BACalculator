@@ -25,7 +25,7 @@ ok('PS.4 the edit is saved', saved && saved.label === 'Port' && saved.volume ===
 
 // A reload keeps it.
 await A.close();
-A = await open();
+A = await open({ fresh: false }); // the point of PS.5 is that the edit survived
 ok('PS.5 the edited preset survives a reload', (await buttons()).includes('Port'), await buttons());
 
 // Broken storage: the defaults come back instead of a crash.

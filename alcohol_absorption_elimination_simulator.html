@@ -102,10 +102,11 @@
             </div>
           </div>
 
-          <!-- Quick Actions: Add Next & Add Now -->
+          <!-- Quick Actions: Add Next, Add Now & Reset -->
           <div class="flex items-center gap-2 pt-1">
             <button id="planDrinkBtn" onclick="addDrinkRow('plan')" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add next</button>
             <button id="addDrinkNowBtn" onclick="addDrinkRow('now')" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add now</button>
+            <button id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden shrink-0 bg-slate-800 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-700 font-semibold text-xs py-3 px-3 rounded-xl transition" title="Clear every drink">Reset</button>
           </div>
 
           <!-- Drinks Consumed Section -->
@@ -480,7 +481,11 @@
     let lastDurationMs = 30 * 60000;
     let baseStartDate = new Date(now);
 
-    if (mode === 'clone' && customData.sourceRowId) {
+    if (mode === 'restore' && customData.startDate && customData.finishDate) {
+      baseStartDate = new Date(customData.startDate);
+      const savedDurationMs = new Date(customData.finishDate) - baseStartDate;
+      lastDurationMs = savedDurationMs >= 0 ? savedDurationMs : 0;
+    } else if (mode === 'clone' && customData.sourceRowId) {
       const sourceRow = document.getElementById(`drinkRow_${customData.sourceRowId}`);
       if (sourceRow) {
         defaultVolume = Number(sourceRow.querySelector('.drink-vol').value) || defaultVolume;
@@ -575,6 +580,99 @@
     `;
     document.getElementById('drinksListContainer').appendChild(card);
     updateCalculations();
+  }
+
+  // --- Saved drinks ---------------------------------------------------------
+  // The list survives a reload. Absolute times are stored, not times of day: a
+  // page reopened after midnight must keep last night's drinks where they were,
+  // rather than replay them against today. Anything that finished longer ago
+  // than the simulation looks ahead is dropped on load, since it can no longer
+  // affect the curve and would only be clutter.
+  const DRINKS_STORAGE_KEY = 'bac_simulator_drinks';
+  let suspendDrinkSave = false;
+
+  function serializeDrinks() {
+    return [...document.querySelectorAll('#drinksListContainer > div')].flatMap(row => {
+      if (!row._prevStartIso || !row._prevFinishIso) return [];
+      return [{
+        name: row.querySelector('.drink-name')?.value ?? '',
+        volumeOz: Number(row.querySelector('.drink-vol')?.value),
+        abv: Number(row.querySelector('.drink-abv')?.value),
+        start: row._prevStartIso,
+        finish: row._prevFinishIso
+      }];
+    });
+  }
+
+  function saveDrinksToStorage() {
+    if (suspendDrinkSave) return;
+    try {
+      const drinks = serializeDrinks();
+      // An empty list takes the key away rather than storing "[]", so clearing
+      // the drinks leaves nothing of them behind.
+      if (drinks.length) localStorage.setItem(DRINKS_STORAGE_KEY, JSON.stringify(drinks));
+      else localStorage.removeItem(DRINKS_STORAGE_KEY);
+    } catch (e) {}
+  }
+
+  function restoreDrinksFromStorage() {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(DRINKS_STORAGE_KEY) ?? 'null');
+    } catch (e) {
+      saved = null;
+    }
+    if (!Array.isArray(saved)) return;
+
+    const cutoff = getCurTime().getTime() - MAX_SIMULATION_HOURS_AFTER_LAST_FINISH * 3600 * 1000;
+    suspendDrinkSave = true;
+    for (const d of saved) {
+      if (!d || typeof d !== 'object') continue;
+      const start = new Date(d.start);
+      const finish = new Date(d.finish);
+      const volume = Number(d.volumeOz);
+      const abv = Number(d.abv);
+      if (isNaN(start.getTime()) || isNaN(finish.getTime()) || finish < start) continue;
+      if (finish.getTime() < cutoff) continue;
+      if (!(volume > 0) || !(abv > 0 && abv <= 100)) continue;
+      addDrinkRow('restore', {
+        startDate: start,
+        finishDate: finish,
+        volume,
+        abv,
+        presetName: typeof d.name === 'string' && d.name ? d.name : undefined
+      });
+    }
+    suspendDrinkSave = false;
+  }
+
+  // Reset arms on the first press and clears on the second, so a stray tap does
+  // not throw away an evening's worth of entries. It disarms itself after a few
+  // seconds.
+  let resetArmTimer = null;
+  function disarmResetButton() {
+    const btn = document.getElementById('resetDrinksBtn');
+    clearTimeout(resetArmTimer);
+    resetArmTimer = null;
+    if (!btn) return;
+    btn.dataset.armed = '';
+    btn.textContent = 'Reset';
+    btn.classList.remove('text-rose-400', 'border-rose-500/60');
+  }
+
+  function handleResetDrinks() {
+    const btn = document.getElementById('resetDrinksBtn');
+    if (!btn) return;
+    if (btn.dataset.armed !== 'yes') {
+      btn.dataset.armed = 'yes';
+      btn.textContent = 'Sure?';
+      btn.classList.add('text-rose-400', 'border-rose-500/60');
+      resetArmTimer = setTimeout(disarmResetButton, 4000);
+      return;
+    }
+    disarmResetButton();
+    document.getElementById('drinksListContainer').innerHTML = '';
+    updateCalculations(); // saving an empty list takes the stored drinks away
   }
 
   function cloneDrinkRow(id) {
@@ -896,6 +994,16 @@
   }
 
   function updateCalculations() {
+    // Every change to a drink funnels through here, so this is where the list is
+    // persisted and the Reset button is shown or hidden.
+    saveDrinksToStorage();
+    const rowCount = document.querySelectorAll('#drinksListContainer > div').length;
+    const resetBtn = document.getElementById('resetDrinksBtn');
+    if (resetBtn) {
+      resetBtn.classList.toggle('hidden', rowCount === 0);
+      if (rowCount === 0 && resetBtn.dataset.armed === 'yes') disarmResetButton();
+    }
+
     const res = getDrinksData();
     const drinks = res.drinks;
     const hasError = res.hasError;
@@ -1211,11 +1319,13 @@
   window.handleDrinkStartChange = handleDrinkStartChange;
   window.handleDrinkFinishChange = handleDrinkFinishChange;
   window.toggleClearRangeDisplay = toggleClearRangeDisplay;
+  window.handleResetDrinks = handleResetDrinks;
 
   window.addEventListener('DOMContentLoaded', () => {
     loadPresets();
     document.getElementById('bodyWeight').addEventListener('input', updateCalculations);
     document.getElementById('genderFactor').addEventListener('change', updateCalculations);
+    restoreDrinksFromStorage();
     updateCalculations();
   });
 </script>

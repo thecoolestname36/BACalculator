@@ -127,3 +127,23 @@ and the regression shipped in v0.1. Touch now reads nothing on contact and waits
 | HD.4 | A drink without a volume: the row says so and every pod and the legend empty |
 | HD.5–HD.6 | An out-of-range weight empties the pods (no epoch timestamp in the legend); a good one brings the result back |
 | HD.7 | No page errors |
+
+## 07-persistence (`browser/07-persistence.mjs`)
+
+| ID | Check |
+|---|---|
+| PE.1 | The drink list is written to storage with absolute times |
+| PE.2–PE.3 | Both drinks come back unchanged after a reload, and produce the same peak |
+| PE.4 | The stored start is the absolute instant of the frozen 8 PM, not a time of day |
+| PE.5 | A drink finishing further back than the simulation horizon (36h) is dropped; a recent one is kept |
+| PE.6 | Rubbish in storage — not an array, or a broken entry — leaves the list empty without error |
+| PE.7–PE.8 | Reset is hidden while there is nothing to clear, and appears once there are drinks |
+| PE.9–PE.10 | The first press only arms it; the second clears the drinks, the storage and the pods, and hides it |
+| PE.11 | The list is still empty after a reload |
+| PE.12–PE.13 | It disarms itself if the second press never comes |
+| PE.14 | No page errors |
+
+Because the app now remembers both the drink list and the presets, `open()` starts each tab from empty localStorage by
+default, so one script's leftovers cannot reappear in the next. Pass `fresh: false` where the point of the check is
+that something survived a reload — PS.5, HD.3, PE.2 and PE.11 all rely on that, and PE.11 in particular would be
+vacuous if the storage were cleared for it.

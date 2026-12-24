@@ -34,8 +34,13 @@ export const near = (a, b, tol) => Number.isFinite(a) && Number.isFinite(b) && M
  * { time: 'YYYY-MM-DDTHH:MM:SS' | 'HH:MM' } freezes the app's clock (the ?time= debug override); T0 by default.
  * { query: 'a=b' } appends more query parameters. { init: '<js>' } runs a script before the app starts (e.g. to stage
  * localStorage). { chart: true } also waits for Chart.js (a CDN script) to be ready.
+ *
+ * { fresh: false } keeps whatever the profile already holds. By default a tab starts from empty localStorage, because
+ * the app now remembers the drink list and the presets, and one script's leftovers would otherwise reappear in the
+ * next. Pass fresh: false when the point of the check is that something survived a reload; `init` runs after the
+ * clear, so staging storage works either way.
  */
-export async function open({ time = T0, query = '', init = '', chart = false } = {}) {
+export async function open({ time = T0, query = '', init = '', chart = false, fresh = true } = {}) {
   const url = APP_URL + '?' + [time ? `time=${encodeURIComponent(time)}` : '', query].filter(Boolean).join('&');
   const t = await (await fetch(`${CDP}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(t.webSocketDebuggerUrl);
@@ -52,7 +57,8 @@ export async function open({ time = T0, query = '', init = '', chart = false } =
   listeners['Runtime.consoleAPICalled'] = [p => { if (p.type === 'error') errors.push(p.args?.map(a => a.value ?? a.description).join(' ')); }];
 
   await send('Page.enable');
-  if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init });
+  const bootstrap = (fresh ? 'try { localStorage.clear(); } catch (e) {}\n' : '') + init;
+  if (bootstrap) await send('Page.addScriptToEvaluateOnNewDocument', { source: bootstrap });
   await send('Page.navigate', { url });
 
   const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }))?.result?.value;

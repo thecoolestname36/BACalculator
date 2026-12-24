@@ -19,7 +19,7 @@ await A.setValue('#editPresetLabel', PAYLOAD);
 let presetBar = await A.ev(`({ xss: window.__xss ?? null, imgs: document.querySelectorAll('#presetsButtonGroup img').length, text: document.querySelector('#presetsButtonGroup button span').textContent })`);
 ok('HD.2 markup in a preset label stays text', presetBar.xss === null && presetBar.imgs === 0 && presetBar.text === PAYLOAD, JSON.stringify(presetBar));
 await A.close();
-A = await open();
+A = await open({ fresh: false }); // HD.3 is about what came back from localStorage
 presetBar = await A.ev(`({ xss: window.__xss ?? null, imgs: document.querySelectorAll('#presetsButtonGroup img').length })`);
 ok('HD.3 and still after a reload from localStorage', presetBar.xss === null && presetBar.imgs === 0, JSON.stringify(presetBar));
 await A.ev(`localStorage.clear()`);
