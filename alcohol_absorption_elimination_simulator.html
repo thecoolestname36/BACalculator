@@ -346,12 +346,16 @@
   // colours. Opaque, it is the same everywhere.
   //
   // It is also deliberately vivid. The first version sat at 1.03:1 against the
-  // slate of a drink row: the same lightness, differing by hue alone, which
-  // reads as washed out. This is 1.5:1, so food is a different weight on the
-  // page as well as a different colour — fair, since logging it moves the
-  // curve. Text over it still clears the floor: the label at 10.5:1, the
-  // smaller line under it at 5.5:1.
-  const FOOD_SURFACE = 'bg-[#5c2a0b]';
+  // slate of a drink row — the same lightness, differing by hue alone, which
+  // reads as washed out — and the second was a heavy orange-brown at 23 degrees
+  // of hue. This is 41 degrees, yellower and brighter, and 2.1:1 against a
+  // drink row: food is a different weight on the page as well as a different
+  // colour, which is fair, since logging it moves the curve.
+  //
+  // Yellow is a lighter hue than orange, so the small second line on the preset
+  // had to come up with it: amber-500 falls to 3.9:1 here, under the floor,
+  // where amber-300 is 5.8:1. The label stays amber-100 at 7.5:1.
+  const FOOD_SURFACE = 'bg-[#66490a]';
 
   // A meal is logged at a time, and its benefit fades as the stomach empties, so
   // each drink is credited by how long after the meal it was poured rather than
@@ -597,7 +601,7 @@
       const tone = food
         ? (isSelected
             ? { box: 'bg-amber-600 font-semibold', label: 'text-black', detail: 'text-amber-950' }
-            : { box: `${FOOD_SURFACE} hover:bg-amber-900/40`, label: 'text-amber-100', detail: 'text-amber-500' })
+            : { box: `${FOOD_SURFACE} hover:bg-amber-800/60`, label: 'text-amber-100', detail: 'text-amber-300' })
         : (isSelected
             ? { box: 'bg-blue-700 font-semibold', label: 'text-white', detail: 'text-blue-200' }
             : { box: 'bg-slate-900 hover:bg-slate-800/80', label: 'text-slate-100', detail: 'text-slate-400' });
