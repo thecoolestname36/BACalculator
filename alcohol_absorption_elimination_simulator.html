@@ -342,9 +342,16 @@
   const DEFAULT_FOOD_SIZE = 'meal';
   // Food's surface, opaque on purpose. It used to be amber-950 at 30%, which
   // renders as whatever sits behind it — and the preset row and the entry list
-  // sit on different panels, so the same declaration came out #1f181e in one
-  // place and #282228 in the other. This is that colour resolved once.
-  const FOOD_SURFACE = 'bg-[#1f181e]';
+  // sit on different panels, so the same declaration came out two different
+  // colours. Opaque, it is the same everywhere.
+  //
+  // It is also deliberately vivid. The first version sat at 1.03:1 against the
+  // slate of a drink row: the same lightness, differing by hue alone, which
+  // reads as washed out. This is 1.5:1, so food is a different weight on the
+  // page as well as a different colour — fair, since logging it moves the
+  // curve. Text over it still clears the floor: the label at 10.5:1, the
+  // smaller line under it at 5.5:1.
+  const FOOD_SURFACE = 'bg-[#5c2a0b]';
 
   // A meal is logged at a time, and its benefit fades as the stomach empties, so
   // each drink is credited by how long after the meal it was poured rather than
@@ -1403,6 +1410,13 @@
     return `${hours}:${String(minutes).padStart(2, '0')} ${ampm}`;
   }
 
+  /** A gap in prose: "30m", "1h", "1h 30m" — no leading zero hour. */
+  function formatGapShort(totalMinutes) {
+    const hours = Math.floor(totalMinutes / 60), mins = totalMinutes % 60;
+    if (!hours) return `${mins}m`;
+    return mins ? `${hours}h ${mins}m` : `${hours}h`;
+  }
+
   function formatDurationMinutes(diffMins) {
     const hrs = Math.floor(diffMins / 60);
     const mins = diffMins % 60;
@@ -1752,7 +1766,7 @@
       credited++;
       const pill = document.querySelector(`[data-drink-index="${drink.rowIndex}"] .drink-name`)?.parentElement;
       if (!pill) continue;
-      const gap = formatDurationMinutes(drink.startMinutes - meal.startMinutes);
+      const gap = formatGapShort(drink.startMinutes - meal.startMinutes);
       const name = (meal.label || 'food').trim() || 'food';
       const note = document.createElement('span');
       note.className = 'drink-food-note shrink-0 ml-1 flex items-center';
@@ -1762,11 +1776,12 @@
           class="w-5 h-5 -m-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 text-[10px] font-black leading-none flex items-center justify-center transition">i</button>`;
       pill.appendChild(note);
 
-      // Hung off the card, not off the button: anchored to a control sitting
-      // mid-row it ran off the left of a phone screen. Spanning the card it
-      // cannot overflow, and sitting below the card it covers no fields.
+      // Inside its own card, over its own second field row. Anchored to the
+      // button it ran off the left of a phone screen; hung below the card it
+      // covered the next entry's fields. Here it covers only the drink it is
+      // about, and that drink's name and time stay visible above it.
       const popover = document.createElement('div');
-      popover.className = 'drink-food-popover hidden absolute left-2 right-2 top-full mt-1 z-30 rounded-lg border border-amber-800/70 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-amber-100 shadow-xl';
+      popover.className = 'drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-amber-700/70 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-amber-100 shadow-xl';
       popover.innerHTML = `<b class="text-white">${escapeHtml(Math.round((1 - factor) * 100))}% less alcohol</b> reaches your blood from this drink (&times;${factor.toFixed(2)}), because you ate ${escapeHtml(name)} ${escapeHtml(gap)} before it. The credit fades to nothing over 3 hours.`;
       pill.closest('.drink-row')?.appendChild(popover);
     }
@@ -2020,7 +2035,12 @@
           },
           y: {
             min: 0,
-            suggestedMax: 0.12,
+            // Follows the curves rather than always reaching 0.12%, which left
+            // most sessions drawn in the bottom third of an empty plot. The
+            // floor stops a single sip filling the chart. Deliberately not
+            // pinned to 0.08: an axis that always showed the legal limit would
+            // invite reading this as a fitness-to-drive check, which it is not.
+            suggestedMax: Math.max(0.04, (peakHighBound || 0) * 1.2),
             grid: { color: 'rgba(51, 65, 85, 0.3)' },
             ticks: {
               color: '#94a3b8',
