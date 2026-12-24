@@ -10,7 +10,7 @@ const PAYLOAD = `"><img src=x onerror="window.__xss=1">`;
 await A.click('#addDrinkNowBtn');
 await A.setValue(`${row(0)} .drink-name`, PAYLOAD);
 await A.ev(`cloneDrinkRow(document.querySelector('${row(0)}').id.split('_')[1])`);
-const afterClone = await A.ev(`({ xss: window.__xss ?? null, imgs: document.querySelectorAll('#drinksListContainer img').length, name: document.querySelector('${row(1)} .drink-name').value })`);
+const afterClone = await A.ev(`({ xss: window.__xss ?? null, imgs: document.querySelectorAll('#timelineContainer img').length, name: document.querySelector('${row(1)} .drink-name').value })`);
 ok('HD.1 markup in a drink name stays text through a clone', afterClone.xss === null && afterClone.imgs === 0 && afterClone.name === PAYLOAD, JSON.stringify(afterClone));
 
 // The same through a preset label, which is saved and re-rendered on every load.

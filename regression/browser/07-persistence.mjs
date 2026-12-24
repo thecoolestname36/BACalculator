@@ -4,7 +4,7 @@ import { open, ok, done, closeAll, row, sleep } from './lib.mjs';
 
 const KEY = 'bac_simulator_drinks';
 const fields = n => `(r => r ? [r.querySelector('.drink-name').value, r.querySelector('.drink-vol').value, r.querySelector('.drink-abv').value, r.querySelector('.drink-start').value, r.querySelector('.drink-finish').value].join('|') : null)(document.querySelector('${row(n)}'))`;
-const rows = p => p.ev(`document.querySelectorAll('#drinksListContainer > div').length`);
+const rows = p => p.ev(`document.querySelectorAll('.drink-row').length`);
 
 await closeAll();
 let A = await open({ init: 'localStorage.clear()' });
@@ -66,7 +66,7 @@ const armed = await resetState();
 ok('PE.9 the first press only arms it: the drinks are still there', armed.label === 'Sure?' && await rows(A) === 2, JSON.stringify(armed));
 
 await A.click('#resetDrinksBtn');
-const cleared = await A.ev(`({ rows: document.querySelectorAll('#drinksListContainer > div').length, stored: localStorage.getItem('${KEY}'), pods: ['metricClearCentral','metricPeakCentral','metricStandardDrinks'].map(i=>document.getElementById(i).textContent.trim()).join('|'), hidden: document.getElementById('resetDrinksBtn').classList.contains('hidden') })`);
+const cleared = await A.ev(`({ rows: document.querySelectorAll('.drink-row').length, stored: localStorage.getItem('${KEY}'), pods: ['metricClearCentral','metricPeakCentral','metricStandardDrinks'].map(i=>document.getElementById(i).textContent.trim()).join('|'), hidden: document.getElementById('resetDrinksBtn').classList.contains('hidden') })`);
 ok('PE.10 the second press clears the drinks, the storage and the pods, and hides itself',
   cleared.rows === 0 && cleared.stored === null && cleared.pods === '—|—|0.0 Std Drinks' && cleared.hidden === true, JSON.stringify(cleared));
 

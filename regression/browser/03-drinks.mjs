@@ -6,7 +6,7 @@ await closeAll();
 const A = await open();
 
 const times = n => A.ev(`(r => r ? r.querySelector('.drink-start').value + '-' + r.querySelector('.drink-finish').value : '')(document.querySelector('${row(n)}'))`);
-const rows = () => A.ev(`document.querySelectorAll('#drinksListContainer > div').length`);
+const rows = () => A.ev(`document.querySelectorAll('.drink-row').length`);
 
 await A.click('#addDrinkNowBtn');
 ok('DR.1 Add now: starts at the frozen clock, 30 minutes long', await times(0) === '20:00-20:30', await times(0));
@@ -19,13 +19,15 @@ await A.setValue(`${row(1)} .drink-finish`, '21:30');
 await A.click('#planDrinkBtn');
 ok('DR.3 Add next follows the latest drink: starts at its end, with its duration', await times(2) === '21:30-22:30', await times(2));
 
-// Clone keeps the drink's own start, duration, volume, ABV and name.
+// Clone keeps the drink's own start, duration, volume, ABV and name. The list
+// is in time order now, so the copy lands beside its source rather than at the
+// end: same start time, and a drink sorts after the row it was cloned from.
 await A.setValue(`${row(1)} .drink-vol`, '9');
 await A.setValue(`${row(1)} .drink-abv`, '8');
 await A.setValue(`${row(1)} .drink-name`, 'Tripel');
 await A.ev(`cloneDrinkRow(document.querySelector('${row(1)}').id.split('_')[1])`);
-const clone = await A.ev(`(r => [r.querySelector('.drink-name').value, r.querySelector('.drink-vol').value, r.querySelector('.drink-abv').value, r.querySelector('.drink-start').value, r.querySelector('.drink-finish').value].join('|'))(document.querySelector('${row(3)}'))`);
-ok('DR.4 a clone is the same drink: name, volume, ABV, start and the full hour', clone === 'Tripel|9|8|20:30|21:30', clone);
+const clone = await A.ev(`(r => [r.querySelector('.drink-name').value, r.querySelector('.drink-vol').value, r.querySelector('.drink-abv').value, r.querySelector('.drink-start').value, r.querySelector('.drink-finish').value].join('|'))(document.querySelector('${row(2)}'))`);
+ok('DR.4 a clone is the same drink and lands beside it, not at the end', clone === 'Tripel|9|8|20:30|21:30', clone);
 
 ok('DR.5 four rows so far', await rows() === 4);
 await A.ev(`removeDrinkRow(document.querySelector('${row(3)}').id.split('_')[1])`);
@@ -44,7 +46,7 @@ ok('DR.8 a finish past midnight runs into the next day (30 minutes, not negative
 ok('DR.9 the pods still show a result', await A.ev(`document.getElementById('metricPeakCentral').textContent`) !== '—');
 
 // Everything gone: the pods and chart empty out.
-await A.ev(`[...document.querySelectorAll('#drinksListContainer > div')].forEach(r => removeDrinkRow(r.id.split('_')[1]))`);
+await A.ev(`[...document.querySelectorAll('.drink-row')].forEach(r => removeDrinkRow(r.id.split('_')[1]))`);
 const empty = await A.ev(`['metricClearCentral','metricPeakCentral','metricStandardDrinks'].map(i=>document.getElementById(i).textContent.trim()).join('|')`);
 ok('DR.10 removing every drink empties the pods', empty === '—|—|0.0 Std Drinks', empty);
 

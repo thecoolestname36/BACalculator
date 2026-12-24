@@ -7,7 +7,7 @@
 // has an exact value. In the pure-decay phase Michaelis-Menten integrates exactly to
 //   t₂ − t₁ = [Km·ln(C₁/C₂) + (C₁ − C₂)] / Vmax
 // which checks the rate law and the engine's sub-minute integration at once, without re-running its code.
-import { open, ok, done, closeAll, near } from './lib.mjs';
+import { open, ok, done, closeAll, near, row } from './lib.mjs';
 
 await closeAll();
 const A = await open();
@@ -127,8 +127,8 @@ ok('MA.13 a 2-hour drink peaks lower than the same alcohol at once, and clears n
 // Now the page end to end: the pods must carry exactly what the engine computes.
 await A.ev(`document.getElementById('bodyWeight').value = '200'`);
 await A.click('#addDrinkNowBtn');
-await A.setValue('#drinksListContainer > div .drink-vol', '12');
-await A.setValue('#drinksListContainer > div .drink-abv', '5');
+await A.setValue('.drink-row .drink-vol', '12');
+await A.setValue('.drink-row .drink-abv', '5');
 
 const beerG = grams(12, 5);
 const std = await A.ev(`document.getElementById('metricStandardDrinks').textContent`);
@@ -179,8 +179,8 @@ ok('MA.21 peak falls with weight and rises with the female r presets', p250 < p2
 await A.setValue('#genderFactor', 'male');
 
 await A.click('#planDrinkBtn');
-await A.setValue('#drinksListContainer > div:nth-child(2) .drink-vol', '12');
-await A.setValue('#drinksListContainer > div:nth-child(2) .drink-abv', '5');
+await A.setValue(`${row(1)} .drink-vol`, '12');
+await A.setValue(`${row(1)} .drink-abv`, '5');
 ok('MA.22 two identical drinks double the standard drinks', await A.ev(`document.getElementById('metricStandardDrinks').textContent`) === '2.0 Std Drinks');
 
 const errs = A.errors();

@@ -151,12 +151,11 @@
             <button id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden shrink-0 bg-slate-800 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-700 font-semibold text-xs py-3 px-3 rounded-xl transition" title="Clear every drink and meal">Reset</button>
           </div>
 
-          <!-- Meals and drinks. A meal is logged at a time; each drink is credited
-               by how long after it the drink was poured. -->
+          <!-- One timeline: meals and drinks in the same list, in time order.
+               Each drink is credited by how long after a meal it was poured. -->
           <div class="space-y-2.5">
-            <div id="mealsListContainer" class="space-y-2.5"></div>
+            <div id="timelineContainer" class="space-y-2.5"></div>
             <p id="foodEffect" class="hidden text-[10px] text-slate-400 leading-snug"></p>
-            <div id="drinksListContainer" class="space-y-2.5"></div>
           </div>
 
         </div>
@@ -739,6 +738,7 @@
       row._prevFinishIso = newFinish.toISOString();
     }
 
+    sortTimelineRows();
     updateCalculations();
   }
 
@@ -763,7 +763,7 @@
 
   function addDrinkRow(mode = 'plan', customData = {}) {
     const now = getCurTime();
-    const rows = [...document.querySelectorAll('#drinksListContainer > div')];
+    const rows = [...document.querySelectorAll('.drink-row')];
     
     const activePreset = presets[selectedPresetKey] || DEFAULT_PRESETS.craft_beer;
     let defaultStart, defaultFinish;
@@ -827,7 +827,7 @@
     card._prevStartIso = baseStartDate.toISOString();
     card._prevFinishIso = finishDate.toISOString();
 
-    card.className = "bg-slate-900 border border-slate-700/80 rounded-xl p-3 transition shadow-sm";
+    card.className = "drink-row bg-slate-900 border border-slate-700/80 rounded-xl p-3 transition shadow-sm";
     
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
@@ -870,7 +870,8 @@
       </div>
       <p class="drink-error text-[10px] text-rose-300 hidden pt-1"></p>
     `;
-    document.getElementById('drinksListContainer').appendChild(card);
+    document.getElementById('timelineContainer').appendChild(card);
+    sortTimelineRows();
     updateCalculations();
   }
 
@@ -886,7 +887,7 @@
     if (customData.startDate) {
       startDate = new Date(customData.startDate);
     } else {
-      const starts = [...document.querySelectorAll('#drinksListContainer > div')]
+      const starts = [...document.querySelectorAll('.drink-row')]
         .map(row => row._prevStartIso).filter(Boolean).map(iso => new Date(iso).getTime());
       startDate = starts.length ? new Date(Math.min(...starts) - 60 * 60000) : getCurTime();
     }
@@ -898,26 +899,69 @@
     const card = document.createElement('div');
     card.id = `mealRow_${id}`;
     card._prevStartIso = startDate.toISOString();
-    card.className = 'bg-amber-950/30 border border-amber-800/50 border-l-2 border-l-amber-600 rounded-xl p-3 transition shadow-sm';
+    // Same grid as a drink row, so the time column lines up down the whole
+    // list: amber and a left edge mark it as food, the layout keeps it in rank.
+    card.className = 'meal-row bg-amber-950/30 border border-amber-800/60 border-l-4 border-l-amber-600 rounded-xl p-3 transition shadow-sm';
     card.innerHTML = `
-      <div class="flex items-center gap-2">
-        <span class="text-[9px] font-black tracking-widest text-amber-500 shrink-0">MEAL</span>
-        <input type="text" value="${escapeHtml(label)}" aria-label="Meal name" oninput="updateCalculations()"
-          class="meal-name flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
-        <input type="time" value="${formatTimeHHMM(startDate)}" aria-label="Meal time" onchange="handleMealTimeChange(${id})"
-          class="meal-time shrink-0 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-blue-300">
-        <select aria-label="How much you ate" onchange="updateCalculations()"
-          class="meal-size shrink-0 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
-          ${Object.entries(FOOD_SIZES).map(([key, v]) =>
-            `<option value="${key}"${key === size ? ' selected' : ''}>${escapeHtml(v.label)}</option>`).join('')}
-        </select>
-        <button type="button" onclick="removeMealRow(${id})" aria-label="Remove this meal"
-          class="shrink-0 bg-rose-600/20 hover:bg-rose-600/40 text-rose-400 rounded-lg px-2 py-1.5 transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-        </button>
+      <div class="grid grid-cols-12 gap-2 items-center">
+        <div class="col-span-10 space-y-1.5">
+          <div class="grid grid-cols-12 gap-1.5">
+            <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-amber-500 transition">
+              <input type="text" value="${escapeHtml(label)}" aria-label="Food name" class="meal-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="What you ate">
+              <span class="text-[9px] font-bold text-amber-500 uppercase ml-1 shrink-0">Food</span>
+            </div>
+            <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-amber-500 transition">
+              <input type="time" value="${formatTimeHHMM(startDate)}" aria-label="Time you ate" class="meal-time bg-transparent text-xs font-semibold text-amber-400 focus:outline-none w-full text-left" oninput="handleMealTimeChange(${id});">
+              <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Eaten</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-12 gap-1.5">
+            <div class="col-span-12 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-amber-500 transition">
+              <select aria-label="How much you ate" style="color-scheme: dark" class="meal-size bg-transparent text-xs font-semibold text-white focus:outline-none w-full" onchange="updateCalculations();">
+                ${Object.entries(FOOD_SIZES).map(([key, v]) =>
+                  `<option value="${key}"${key === size ? ' selected' : ''}>${escapeHtml(v.label)}</option>`).join('')}
+              </select>
+              <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Size</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-span-2 flex flex-col justify-between gap-1.5 h-full min-h-[66px]">
+          <button type="button" onclick="removeMealRow(${id})" class="flex-1 bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 border border-rose-500/40 rounded-lg flex items-center justify-center transition" title="Delete food">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
       </div>`;
-    document.getElementById('mealsListContainer').appendChild(card);
+    document.getElementById('timelineContainer').appendChild(card);
+    sortTimelineRows();
     updateCalculations();
+  }
+
+  /**
+   * Meals and drinks share one list, so it is kept in time order: an entry's
+   * place in the list is what says when it happened relative to the rest. A
+   * meal at the same minute as a drink sorts first — you ate, then drank.
+   *
+   * Each row also gets its position as a data attribute, which is how anything
+   * else addresses the nth drink: a CSS :nth-child would count the meals too.
+   */
+  function sortTimelineRows() {
+    const container = document.getElementById('timelineContainer');
+    if (!container) return;
+    const rows = [...container.children];
+    rows.sort((a, b) => {
+      const ta = Date.parse(a._prevStartIso ?? ''), tb = Date.parse(b._prevStartIso ?? '');
+      if (!Number.isFinite(ta) || !Number.isFinite(tb) || ta === tb) {
+        return (a.classList.contains('meal-row') ? 0 : 1) - (b.classList.contains('meal-row') ? 0 : 1);
+      }
+      return ta - tb;
+    });
+    for (const row of rows) container.appendChild(row);
+    let drinkIndex = 0, mealIndex = 0;
+    for (const row of rows) {
+      if (row.classList.contains('meal-row')) row.dataset.mealIndex = mealIndex++;
+      else row.dataset.drinkIndex = drinkIndex++;
+    }
   }
 
   function handleMealTimeChange(id) {
@@ -930,17 +974,19 @@
     const parsed = dateFromTimeStr(next, value);
     next.setHours(parsed.getHours(), parsed.getMinutes(), 0, 0);
     row._prevStartIso = next.toISOString();
+    sortTimelineRows();
     updateCalculations();
   }
 
   function removeMealRow(id) {
     document.getElementById(`mealRow_${id}`)?.remove();
+    sortTimelineRows();
     updateCalculations();
   }
 
   /** The logged meals as absolute instants, newest handling left to the caller. */
   function getMealsRaw() {
-    return [...document.querySelectorAll('#mealsListContainer > div')].flatMap(row => {
+    return [...document.querySelectorAll('.meal-row')].flatMap(row => {
       if (!row._prevStartIso) return [];
       const size = row.querySelector('.meal-size')?.value;
       if (!Object.prototype.hasOwnProperty.call(FOOD_SIZES, size)) return [];
@@ -1002,7 +1048,7 @@
   let suspendDrinkSave = false;
 
   function serializeDrinks() {
-    return [...document.querySelectorAll('#drinksListContainer > div')].flatMap(row => {
+    return [...document.querySelectorAll('.drink-row')].flatMap(row => {
       if (!row._prevStartIso || !row._prevFinishIso) return [];
       return [{
         name: row.querySelector('.drink-name')?.value ?? '',
@@ -1149,8 +1195,7 @@
       return;
     }
     disarmResetButton();
-    document.getElementById('drinksListContainer').innerHTML = '';
-    document.getElementById('mealsListContainer').innerHTML = '';
+    document.getElementById('timelineContainer').innerHTML = '';
     updateCalculations(); // saving an empty list takes the stored evening away
   }
 
@@ -1162,11 +1207,12 @@
 
   function removeDrinkRow(id) {
     document.getElementById(`drinkRow_${id}`)?.remove();
+    sortTimelineRows();
     updateCalculations();
   }
 
   function getDrinksData() {
-    const rows = [...document.querySelectorAll('#drinksListContainer > div')];
+    const rows = [...document.querySelectorAll('.drink-row')];
     const rawDrinks = [];
     let hasError = false;
 
@@ -1518,7 +1564,7 @@
   // — the point of logging a time is that you can see the credit fade.
   function renderFoodPanel(meals, drinks, factorOf) {
     const panel = document.getElementById('foodEffect');
-    for (const row of document.querySelectorAll('#drinksListContainer > div')) {
+    for (const row of document.querySelectorAll('.drink-row')) {
       row.querySelector('.drink-food-factor')?.remove();
     }
     if (!panel) return;
@@ -1536,7 +1582,7 @@
     for (const drink of drinks) {
       const factor = factorOf(drink);
       if (!(factor < 1)) continue;
-      const row = document.querySelectorAll('#drinksListContainer > div')[drink.rowIndex];
+      const row = document.querySelector(`[data-drink-index="${drink.rowIndex}"]`);
       if (!row) continue;
       const tag = document.createElement('div');
       tag.className = 'drink-food-factor text-[10px] font-semibold text-emerald-400 mt-1.5';
@@ -1550,8 +1596,7 @@
     // persisted and the Reset button is shown or hidden.
     saveDrinksToStorage();
     saveMealsToStorage();
-    const rowCount = document.querySelectorAll('#drinksListContainer > div').length
-      + document.querySelectorAll('#mealsListContainer > div').length;
+    const rowCount = document.getElementById('timelineContainer').children.length;
     const resetBtn = document.getElementById('resetDrinksBtn');
     if (resetBtn) {
       resetBtn.classList.toggle('hidden', rowCount === 0);

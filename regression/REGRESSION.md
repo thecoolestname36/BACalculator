@@ -81,7 +81,7 @@ count.
 | DR.1 | Add now starts at the frozen clock, 30 minutes long |
 | DR.2 | Add next starts when the last drink ends |
 | DR.3 | Add next takes the latest-finishing drink's duration |
-| DR.4 | A clone keeps the drink's name, volume, ABV, start and duration |
+| DR.4 | A clone keeps the drink's name, volume, ABV, start and duration, and lands beside its source |
 | DR.5–DR.6 | Deleting removes the right rows |
 | DR.7 | Moving a start moves the finish with it |
 | DR.8–DR.9 | A finish past midnight runs into the next day and still computes |
@@ -176,6 +176,9 @@ must produce an identical curve. Under the old per-sex constants it did not: a 1
 the moment she typed a height, on no new information about her. Away from the average the estimate does move, and
 should — a 6'2" man really does hold about 10% more water than an average-height one of his weight.
 
+Meals and drinks share one `#timelineContainer`, kept in time order, so a row is addressed by
+`[data-drink-index="n"]` (what `row(n)` returns) rather than by `:nth-child`, which would count the meals too.
+
 ## 09-composition (`browser/09-composition.mjs`)
 
 Tape measurements and food. Body fat comes from the DoD circumference equations and `r` from the lean fraction
@@ -193,6 +196,7 @@ linearly to nothing over 180 minutes. The script writes both models out independ
 | CO.13 | A body fat past what the equation was fitted on is refused |
 | CO.14 | The page's decay window and factors are the ones this script assumes |
 | CO.15 | A logged meal lands an hour before the first drink |
+| CO.15b–CO.15d | The meal sorts into the one list by time, moves when retimed, and the drink rows renumber |
 | CO.16–CO.17 | A drink is credited by the gap since the meal, not in full, and its row shows its own factor |
 | CO.18–CO.19 | The credit fades with the gap and is gone by the window; a worn-off meal marks nothing and says so |
 | CO.20 | A meal eaten after a drink does not credit it |

@@ -5,7 +5,7 @@ import { open, ok, done, closeAll } from './lib.mjs';
 await closeAll();
 const A = await open();
 
-ok('BS.1 no drink rows on load', await A.ev(`document.querySelectorAll('#drinksListContainer > div').length`) === 0);
+ok('BS.1 no drink rows on load', await A.ev(`document.querySelectorAll('.drink-row').length`) === 0);
 const pods = await A.ev(`['metricClearCentral','metricPeakCentral','metricStandardDrinks'].map(i=>document.getElementById(i).textContent.trim()).join('|')`);
 ok('BS.2 pods start empty: clear —, peak —, 0.0 Std Drinks', pods === '—|—|0.0 Std Drinks', pods);
 ok('BS.3 the disclaimer is shown', /NOT FOR MEDICAL, LEGAL, OR DRIVING DECISIONS/.test(await A.text()));

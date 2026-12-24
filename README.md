@@ -15,7 +15,7 @@ This simplified educational simulation cannot measure or reliably predict an ind
 
 ## ✨ Features
 * **Customizable User Profiles:** Input custom body weight (lbs) and biological sex factors, plus an **optional height** that replaces the sex-average distribution volume with one regressed on your own build, and **optional tape measurements** (neck, waist, and hip for women) that derive it from your actual body fat and narrow the uncertainty band. All of it is remembered across visits, so the optional inputs are entered once rather than every time; only values the model would accept are stored, and Reset leaves the profile alone.
-* **Food, with a time:** Log a meal the way you log a drink and each drink is credited by the gap since you ate, fading to nothing over three hours — so a 7 PM dinner helps the 8 PM beer and not the midnight nightcap. Deliberately credited less than controlled trials report. Meals are part of the evening, not the profile: they persist and age out exactly as drinks do, and Reset clears them together.
+* **Food, in the same timeline:** Log a meal the way you log a drink — it joins the one list, in time order, amber-tinted so it stays easy to pick out, with its time in the same column as the drinks' start times. Each drink is credited by the gap since you ate, fading to nothing over three hours, so a 7 PM dinner helps the 8 PM beer and not the midnight nightcap. Deliberately credited less than controlled trials report. Meals are part of the evening, not the profile: they persist and age out exactly as drinks do, and Reset clears them together.
 * **Flexible Drink Logging:** Add, clone, and manage customized drinks with adjustable volume (oz), ABV (%), and active start/finish windows.
 * **The List Is Remembered:** Drinks survive a refresh, stored as absolute instants so an evening reopened after midnight keeps its times rather than replaying them against today. Anything finishing further back than the 36-hour simulation horizon is dropped on load. A **Reset** button clears the list, arming on the first press and clearing on the second.
 * **Interactive Preset Management:** Quick-select common drink presets or edit them via an integrated accordion drawer.
@@ -78,8 +78,8 @@ pushes the peak later is not what the evidence shows: a
 beer study had the fed peak arrive *earlier* (32 min against 41). What is consistent is the size of the peak and the
 total exposure, which fall through first-pass metabolism. So the absorption kernel is untouched and the dose is scaled.
 
-A meal is logged **at a time**, like a drink, and each drink is credited by how long after the meal it was poured —
-nobody is asked the per-drink question, it is derived from the two times. At the meal itself the factor is:
+A meal is logged **at a time**, in the same list as the drinks and sorted among them, and each drink is credited by
+how long after the meal it was poured — nobody is asked the per-drink question, it is derived from the two times. At the meal itself the factor is:
 
 | Size | Worst case | Central | Best case |
 |---|---|---|---|

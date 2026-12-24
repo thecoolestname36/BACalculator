@@ -73,7 +73,7 @@ export async function open({ time = T0, query = '', init = '', chart = false, fr
     waitFor: async (expr, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await ev(expr)) return true; await sleep(250); } return false; },
     close: () => fetch(`${CDP}/json/close/${t.id}`),
   };
-  const up = await page.waitFor(`typeof updateCalculations === 'function' && !!document.getElementById('drinksListContainer')`, 30000);
+  const up = await page.waitFor(`typeof updateCalculations === 'function' && !!document.getElementById('timelineContainer')`, 30000);
   if (!up) throw new Error(`The app did not initialise at ${url}`);
   if (chart) {
     const ready = await page.waitFor(`typeof Chart !== 'undefined'`, 30000);
@@ -83,7 +83,7 @@ export async function open({ time = T0, query = '', init = '', chart = false, fr
 }
 
 /** The nth drink row's inputs (0-based), as 'sel' prefixes for setValue/ev. */
-export const row = n => `#drinksListContainer > div:nth-child(${n + 1})`;
+export const row = n => `[data-drink-index="${n}"]`;
 
 /** Closes every tab, so no page from an earlier script keeps its state. */
 export async function closeAll() {
