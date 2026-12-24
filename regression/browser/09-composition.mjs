@@ -118,10 +118,11 @@ const setMeal = async (hhmm, size) => {
   await A.setValue('[data-meal-index="0"] .meal-size', size);
 };
 
-// A meal defaults to the hour before the first drink, which is 7 PM here.
+// Food is added at the clock, exactly like the "+ Add now" button beside it:
+// a button that quietly picked a different time would be a guess to undo.
 await A.click('#addMealBtn');
-ok('CO.15 a logged meal lands an hour before the first drink',
-  await meals() === 1 && (await A.ev(`document.querySelector('.meal-time').value`)) === '19:00',
+ok('CO.15 food is logged at the current time, like the drink button beside it',
+  await meals() === 1 && (await A.ev(`document.querySelector('.meal-time').value`)) === '20:00',
   await A.ev(`document.querySelector('.meal-time').value`));
 
 // One list, in time order: the meal takes its place among the drinks rather
@@ -131,7 +132,7 @@ await A.ev(`selectPresetGroup('shot'); addDrinkRow('plan')`);
 const order = () => A.ev(`[...document.getElementById('timelineContainer').children].map(r =>
   (r.classList.contains('meal-row') ? 'meal ' : 'drink ') + (r.querySelector('.meal-time') ?? r.querySelector('.drink-start')).value)`);
 ok('CO.15b the meal sits in time order among the drinks, not in a section of its own',
-  JSON.stringify(await order()) === JSON.stringify(['meal 19:00', 'drink 20:00', 'drink 20:30']),
+  JSON.stringify(await order()) === JSON.stringify(['meal 20:00', 'drink 20:00', 'drink 20:30']),
   JSON.stringify(await order()));
 await A.setValue('[data-meal-index="0"] .meal-time', '20:15');
 ok('CO.15c retiming the meal moves it down the list',
