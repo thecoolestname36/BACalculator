@@ -73,7 +73,13 @@ export async function open({ time = T0, query = '', init = '', chart = false, fr
     waitFor: async (expr, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await ev(expr)) return true; await sleep(250); } return false; },
     close: () => fetch(`${CDP}/json/close/${t.id}`),
   };
-  const up = await page.waitFor(`typeof updateCalculations === 'function' && !!document.getElementById('timelineContainer')`, 30000);
+  // updateCalculations is a hoisted function declaration and timelineContainer
+  // is static markup, so both exist the moment the script parses — before
+  // DOMContentLoaded has loaded the presets or restored the saved evening.
+  // Waiting for a preset button is waiting for that handler to have run.
+  const up = await page.waitFor(`typeof updateCalculations === 'function'
+    && !!document.getElementById('timelineContainer')
+    && document.querySelectorAll('#presetsButtonGroup button').length > 0`, 30000);
   if (!up) throw new Error(`The app did not initialise at ${url}`);
   if (chart) {
     const ready = await page.waitFor(`typeof Chart !== 'undefined'`, 30000);

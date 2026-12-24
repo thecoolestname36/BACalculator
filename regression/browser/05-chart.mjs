@@ -1,4 +1,4 @@
-// CH: the chart — the three curves, the timeline markers (a drink's window in gold and a meal in blue, painted at the
+// CH: the chart — the three curves, the timeline markers (a drink's uptake in gold and a meal in blue, painted at the
 // right minute on or off the sample grid and past midnight on a long night), and tapping the canvas to read values.
 // Needs the internet once: Chart.js is a CDN script.
 import { open, ok, done, closeAll, row, sleep } from './lib.mjs';
@@ -17,20 +17,31 @@ ok('CH.1 three curves, one value per label', shape.sets === 3 && shape.labels > 
 // across the preset, the row and the chart: alcohol is gold, food is blue. So a
 // drink's window lays WARM paint over the slate surface, and the meal marker
 // below is the blue one.
+// A drink is not a flat box. It is drawn as the alcohol going IN — the curve
+// already shows it coming back out — so it is solid while the glass is in your
+// hand and fades to nothing as the last of it clears the gut. The probe
+// samples both ends of that: inside the drinking window, where it is at full
+// strength, and at the finish plus the 45-minute absorption window, where it
+// should have faded back to the bare surface.
 const probe = `(di => {
   const o = bacChartInstance.options.plugins.timelineMarkersPlugin;
   const d = o.drinks[di];
-  const x = bacChartInstance.scales.x.getPixelForValue((d.startMinutes - o.timelineStart) / 5);
+  const xAt = m => bacChartInstance.scales.x.getPixelForValue((m - o.timelineStart) / 5);
+  const x = xAt(d.startMinutes);
   const y = (bacChartInstance.scales.y.top + bacChartInstance.scales.y.bottom) / 2;
   const px = at => { const p = document.getElementById('bacChart').getContext('2d').getImageData(Math.round(at), Math.round(y), 1, 1).data; return { r: p[0], b: p[2] }; };
-  return { x, inside: px(x + 3), outside: px(bacChartInstance.scales.x.right - 4) };
+  return { x, pouring: px(x + 3), absorbed: px(xAt(d.finishMinutes + 45)),
+    inside: px(x + 3), outside: px(bacChartInstance.scales.x.right - 4) };
 })`;
 let box = await A.ev(`${probe}(0)`);
 // The surface is slate, so it is already blue-tinted and red is the channel
 // that moves: the gold window adds red over the background and leaves it warmer
 // than it is blue, which the bare surface at the far right never is.
-ok('CH.2 the drink box lays gold over the background where the drink is, and not at the far right',
+ok('CH.2 the drink lays gold over the background while it is being drunk, and not at the far right',
   Number.isFinite(box.x) && box.inside.r > box.inside.b && box.inside.r > box.outside.r + 20, JSON.stringify(box));
+ok('CH.2c the shade is the uptake: solid while pouring, faded out once absorbed',
+  box.pouring.r > box.absorbed.r + 20 && Math.abs(box.absorbed.r - box.outside.r) <= 6,
+  `pouring r=${box.pouring.r}, absorbed r=${box.absorbed.r}, bare surface r=${box.outside.r}`);
 
 // Food is marked at its own minute in its own blue, the colour it wears on the
 // preset and the row. Probed at the tab on the top edge, which is solid where

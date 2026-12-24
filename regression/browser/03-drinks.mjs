@@ -11,13 +11,27 @@ const rows = () => A.ev(`document.querySelectorAll('.drink-row').length`);
 await A.click('#addDrinkNowBtn');
 ok('DR.1 Add now: starts at the frozen clock, 30 minutes long', await times(0) === '20:00-20:30', await times(0));
 
+// How long a drink takes to put away belongs to the preset: a shot goes down
+// in one, a pint does not, and the difference changes the shape of the curve.
+await A.ev(`selectPresetGroup('shot')`);
+await A.click('#addDrinkNowBtn');
+ok('DR.1b a shot takes its own five minutes, not the thirty a pint takes', await times(1) === '20:00-20:05', await times(1));
+await A.ev(`removeDrinkRow(document.querySelector('[data-drink-index="1"]').id.split('_')[1]); selectPresetGroup('beer')`);
+
 await A.click('#planDrinkBtn');
 ok('DR.2 Add next: starts when the last drink ends, same length', await times(1) === '20:30-21:00', await times(1));
 
-// Stretch the second drink to an hour: Add next picks up the new duration from the latest-finishing drink.
+// Stretch the second drink to an hour. Add next still starts where that drink
+// ends, but takes its length from the preset rather than inheriting the hour:
+// otherwise a shot poured after a slow pint is logged as a slow shot.
 await A.setValue(`${row(1)} .drink-finish`, '21:30');
 await A.click('#planDrinkBtn');
-ok('DR.3 Add next follows the latest drink: starts at its end, with its duration', await times(2) === '21:30-22:30', await times(2));
+ok('DR.3 Add next starts at the latest finish and takes the preset\u2019s length, not that drink\u2019s',
+  await times(2) === '21:30-22:00', await times(2));
+await A.ev(`selectPresetGroup('shot')`);
+await A.click('#planDrinkBtn');
+ok('DR.3b so a shot after a long drink is still five minutes', await times(3) === '22:00-22:05', await times(3));
+await A.ev(`removeDrinkRow(document.querySelector('[data-drink-index="3"]').id.split('_')[1]); selectPresetGroup('beer')`);
 
 // Clone keeps the drink's own start, duration, volume, ABV and name. The list
 // is in time order now, so the copy lands beside its source rather than at the

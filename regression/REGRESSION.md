@@ -86,9 +86,9 @@ count.
 
 | ID | Check |
 |---|---|
-| DR.1 | Add now starts at the frozen clock, 30 minutes long |
+| DR.1, DR.1b | Add now starts at the frozen clock; a drink takes its preset's own length, so a shot is 5 minutes not 30 |
 | DR.2 | Add next starts when the last drink ends |
-| DR.3 | Add next takes the latest-finishing drink's duration |
+| DR.3, DR.3b | Add next starts at the latest finish and takes the preset's length, not that drink's |
 | DR.4 | A clone keeps the drink's name, volume, ABV, start and duration, and lands beside its source |
 | DR.5–DR.6 | Deleting removes the right rows |
 | DR.7 | Moving a start moves the finish with it |
@@ -120,7 +120,7 @@ way back. Revisit this at v1.0, when stored data starts having to survive releas
 | ID | Check |
 |---|---|
 | CH.1 | Three curves, one value per label |
-| CH.2 | The drink window lays gold over the background where the drink is, and not elsewhere (canvas pixels) |
+| CH.2, CH.2c | The drink lays gold over the background while it is being drunk, and has faded out once absorbed |
 | CH.2b | A meal is marked in blue at its own minute, not gold like a drink |
 | CH.3 | A drink between the 5-minute samples is still painted at its minute (positions come from minutes, not label lookup) |
 | CH.4 | Past 24 hours every drink box is finite and in order (clock labels repeat; no label-collision jumps) |
@@ -130,6 +130,11 @@ way back. Revisit this at v1.0, when stored data starts having to survive releas
 | CH.8 | A horizontal drag scrubs the curve and the legend follows |
 | CH.9 | A mouse press reads the point immediately, without waiting for release |
 | CH.10 | No page errors |
+
+A drink is drawn as the alcohol going IN — solid while the glass is in your hand, fading out as the last of it
+clears the gut — because the curve already shows it coming back out. The shading therefore stops where the curve
+turns over. A meal fades over the three hours its credit lasts. All of it is translucent, so entries close together
+darken where they overlap and the compounding is visible.
 
 One hue, one meaning. A drink's window is blue on the chart because a drink is blue in the list, and food is amber in
 both: alcohol is gold and food is blue, on the preset, the row and the chart alike. The
