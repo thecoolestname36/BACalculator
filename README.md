@@ -33,9 +33,8 @@ Ethanol mass is `oz × 29.5735 × (abv/100) × 0.789`. A drink's intake is sprea
 times, and each minute's intake absorbs over 45 minutes along a saturating curve. Absorbed ethanol raises BAC by
 `grams / (body_mass_g × r) × 100`, the Widmark relation.
 
-`r` is the fraction of body mass the alcohol spreads into — essentially body water over body mass. With no height
-entered it falls back to a constant per sex (0.68 / 0.55). Given a height it is regressed on mass and height instead,
-per [Seidl, Jensen & Alt (2000)](https://www.researchgate.net/publication/12132718_The_calculation_of_blood_ethanol_concentrations_in_males_and_females),
+`r` is the fraction of body mass the alcohol spreads into — essentially body water over body mass. It is regressed on
+mass and height per [Seidl, Jensen & Alt (2000)](https://www.researchgate.net/publication/12132718_The_calculation_of_blood_ethanol_concentrations_in_males_and_females),
 *Int J Legal Med* 114:71–77:
 
 ```
@@ -43,10 +42,18 @@ men    r = 0.31608 − 0.004821 × kg + 0.004632 × cm
 women  r = 0.31223 − 0.006446 × kg + 0.004466 × cm
 ```
 
-This matters most for the builds a single constant serves worst: fat holds little water, so a heavier person's true
-`r` is lower than the constant and the fixed value understates their peak. The regression is fitted on ordinary
-builds and keeps extrapolating past them — it returns a negative `r` for a 650 lb 4'6" body — so the result is
-clamped to 0.40–0.90.
+**There is deliberately only one route to `r`.** With no height given, the same regression runs at the average height
+for the sex (CDC NCHS measured means for adults 20+: 68.9 in and 63.6 in), so stating your actual height refines the
+estimate instead of jumping it. The app used to fall back to Widmark's 1932 constants, 0.68 and 0.55, which disagreed
+with every other figure in the model by 10–20% — a 150 lb woman's peak moved about 11% the moment she entered a
+height, on no new information about her at all. The regression is fitted on ordinary builds and keeps extrapolating
+past them — it returns a negative `r` for a 650 lb 4'6" body — so the result is clamped to 0.40–0.90.
+
+The band around `r` widens as the information thins: ±7% from tape measurements, ±12% from a stated height, ±13% when
+the height is assumed (US adult height SD is about 7.4 cm, worth roughly 5% of `r` through the per-cm term, added in
+quadrature). The ±12% is inherited from the original per-sex band and is the one figure here still unsourced —
+Seidl's published residual error is not in any copy of the paper obtained so far, so it was left alone rather than
+guessed at.
 
 **Tape measurements** do better still, and are the one input that earns a *narrower* band. Height and weight only
 proxy body composition — Seidl hands a 12%-fat and a 32%-fat man of identical build the same `r`. Given neck and
@@ -83,16 +90,26 @@ worst case assumes the food did almost nothing. The upper curve barely moves, be
 something anyone can report accurately — and this is a tool people might consult before driving.
 
 Elimination follows **Michaelis–Menten** kinetics, `rate = Vmax × BAC / (Km + BAC)`, with `Km = 0.008%`. At the BAC
-levels a session actually reaches this is almost indistinguishable from the familiar flat hourly rate, which is why
-`Vmax` carries the usual 0.012 / 0.015 / 0.018 %/h values. It differs where it matters: below roughly 0.02% real
-clearance slows markedly, so a straight-line model reaches zero too early for everybody.
+levels a session actually reaches this is almost indistinguishable from the familiar flat hourly rate. It differs
+where it matters: below roughly 0.02% real clearance slows markedly, so a straight-line model reaches zero too early
+for everybody.
+
+`Vmax` spans **0.010 / 0.0155 / 0.022 %/h**. A [forensic review](https://jaapl.org/content/jaapl/45/4/429.full.pdf)
+of 8 studies and 425 subjects puts the weighted average at 0.0155 ± 0.0029 %/h and 95% of the population inside
+0.010–0.022. The app previously used 0.012 / 0.015 / 0.018, which is about ±1 SD: roughly three people in ten fell
+outside a band presented as a worst-to-best case, and the ones past the slow edge were being told they were clear
+before they were. Widening it costs precision — the slow edge moves over an hour later on a moderate night — and is
+the honest direction anyway.
 
 Because a Michaelis–Menten curve approaches zero asymptotically and never arrives, there is no knowable "time to
 zero". The app reports **time below 0.01%** instead — under every legal limit and near the practical floor of
 evidential instruments.
 
 The three curves are a worst-case / best-case envelope rather than a confidence interval: the upper pairs the smallest
-distribution volume with the slowest clearance, the lower pairs the largest with the fastest.
+distribution volume with the slowest clearance and the food that helped least, the lower pairs the opposite. One
+function resolves `r` and its band from whatever the user has supplied, and every curve, pod and explanatory line
+reads that same result — including the comparison figures in the prose, so the text cannot drift away from what is
+being simulated.
 
 ---
 

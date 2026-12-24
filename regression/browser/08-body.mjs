@@ -10,6 +10,10 @@ const seidl = (sex, lb, cm) => sex === 'female'
   ? 0.31223 - 0.006446 * (lb * LB_PER_KG) + 0.004466 * cm
   : 0.31608 - 0.004821 * (lb * LB_PER_KG) + 0.004632 * cm;
 const cmOf = (ft, inch) => (ft * 12 + inch) * 2.54;
+// With no height given the same regression runs at the average height for the
+// sex (CDC NCHS, adults 20+), rather than a separate per-sex constant. There is
+// deliberately only one route to r, so entering a height cannot make it jump.
+const AVG_HEIGHT_CM = { male: 175.0, female: 161.5 };
 
 await closeAll();
 const A = await open();
@@ -25,16 +29,20 @@ const shownPeak = () => A.ev(`parseFloat(document.getElementById('metricPeakCent
 const peakForR = (lb, r) => A.ev(`(() => {
   const { drinks } = getDrinksData();
   const lastFinish = Math.max(...drinks.map(d => d.finishMinutes));
-  return simulateCurve(drinks, ${lb} * 453.592, ${r}, 0.015, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish).peak;
+  return simulateCurve(drinks, ${lb} * ${LB_PER_KG * 1000}, ${r}, 0.0155, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish).peak;
 })()`);
 
 await A.click('#addDrinkNowBtn'); // one craft beer, 16oz 6.7%
 
-// With no height the sex constants still apply, exactly as before this feature.
+// With no height, the regression runs at the average height for the sex.
 await setBody(200, 'male');
-ok('BD.1 with no height, a male uses the 0.68 sex average', near(await shownPeak(), Number((await peakForR(200, 0.68)).toFixed(3)), 1e-9), `${await shownPeak()} vs r=0.68`);
+const rMaleAvg = seidl('male', 200, AVG_HEIGHT_CM.male);
+ok('BD.1 with no height, a male uses the regression at an average height',
+  near(await shownPeak(), Number((await peakForR(200, rMaleAvg)).toFixed(3)), 1e-9), `${await shownPeak()} vs r=${rMaleAvg.toFixed(4)}`);
 await setBody(150, 'female');
-ok('BD.2 with no height, a female uses the 0.55 sex average', near(await shownPeak(), Number((await peakForR(150, 0.55)).toFixed(3)), 1e-9), `${await shownPeak()} vs r=0.55`);
+const rFemaleAvg = seidl('female', 150, AVG_HEIGHT_CM.female);
+ok('BD.2 with no height, a female uses the regression at an average height',
+  near(await shownPeak(), Number((await peakForR(150, rFemaleAvg)).toFixed(3)), 1e-9), `${await shownPeak()} vs r=${rFemaleAvg.toFixed(4)}`);
 
 // With a height the regression takes over, for both sexes.
 await setBody(200, 'male', 5, 10);
@@ -74,11 +82,34 @@ const bounds = await A.ev(`document.getElementById('metricPeakBounds').textConte
 const [lo, hi] = bounds.replace(/[()%]/g, '').split('–').map(s => parseFloat(s));
 ok('BD.10 the band still brackets the central estimate', lo < await shownPeak() && await shownPeak() < hi, `${lo} < ${await shownPeak()} < ${hi}`);
 
-// The panel says what the height changed.
+// The panel says what the height changed, comparing against the same weight at
+// an average height — the value actually used when no height is given, not a
+// constant from somewhere else.
 const explain = await A.ev(`document.getElementById('heightEffect').textContent`);
-ok('BD.11 the panel reports the fraction it is using', explain.includes(`${(rMale * 100).toFixed(0)}%`) && explain.includes('68%'), explain);
+ok('BD.11 the panel reports the fraction in use and what it is being compared with',
+  explain.includes(`${(rMale * 100).toFixed(0)}%`) && explain.includes(`${(seidl('male', 200, AVG_HEIGHT_CM.male) * 100).toFixed(0)}%`), explain);
 await setBody(200, 'male', '', '');
-ok('BD.12 and goes back to inviting a height when cleared', (await A.ev(`document.getElementById('heightEffect').textContent`)).includes('Add your height'));
+ok('BD.12 and says it is assuming a height when none is given',
+  (await A.ev(`document.getElementById('heightEffect').textContent`)).includes('assumes an average one'));
+
+// The point of resolving every tier through one regression: the two must agree
+// exactly where they meet. Typing in precisely the average height has to change
+// nothing at all, because that is the height the no-height case assumed. Under
+// Widmark's 1932 constants this was out by 10-20% — a woman's peak moved about
+// 11% the moment she entered a height, on no new information about her at all.
+//
+// Away from the average the estimate does move, and should: a 6'2" man really
+// does hold about 10% more water than an average-height one of his weight. That
+// is the regression doing its job, not a seam between two models.
+for (const [lb, sex] of [[200, 'male'], [150, 'female'], [240, 'male']]) {
+  const avgInches = AVG_HEIGHT_CM[sex] / 2.54;
+  await setBody(lb, sex, '', '');
+  const assumed = await shownPeak();
+  await setBody(lb, sex, 0, avgInches); // the same height, now stated outright
+  const stated = await shownPeak();
+  ok(`BD.12b stating the average height changes nothing (${lb}lb ${sex})`,
+    stated === assumed, `assumed ${assumed}% vs stated ${stated}%`);
+}
 
 const errs = A.errors();
 ok('BD.13 no page errors', errs.length === 0, errs.join(' | '));

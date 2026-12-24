@@ -12,7 +12,15 @@ import { open, ok, done, closeAll, near } from './lib.mjs';
 await closeAll();
 const A = await open();
 
-const OZ_ML = 29.5735, ETH_DENSITY = 0.789, LB_G = 453.592, KM = 0.008;
+const OZ_ML = 29.5735, ETH_DENSITY = 0.789, LB_G = 453.59237, KM = 0.008;
+// The model the page should be running, written out here rather than read from it.
+// With no height given, r is Seidl's regression at the average height for the sex.
+const VMAX = { upper: 0.010, central: 0.0155, lower: 0.022 };
+const R_BAND_NO_HEIGHT = 0.13;
+const AVG_HEIGHT_CM = { male: 175.0, female: 161.5 };
+const seidl = (sex, lb, cm) => sex === 'female'
+  ? 0.31223 - 0.006446 * (lb * LB_G / 1000) + 0.004466 * cm
+  : 0.31608 - 0.004821 * (lb * LB_G / 1000) + 0.004632 * cm;
 const grams = (oz, abv) => oz * OZ_ML * (abv / 100) * ETH_DENSITY;
 const totalBacOf = (g, lb, r) => (g / (lb * LB_G * r)) * 100;
 const frac = a => a <= 0 ? 0 : a >= 45 ? 1 : 1 - (1 - a / 45) ** 2;
@@ -26,6 +34,13 @@ const mmMinutes = (c1, c2, vmaxPerHour) => (KM * Math.log(c1 / c2) + (c1 - c2)) 
 ok('MA.0 the page uses the Michaelis-Menten constants this script assumes',
   await A.ev(`MM_KM`) === KM && await A.ev(`BAC_CLEAR_THRESHOLD`) === 0.01,
   `Km ${await A.ev(`MM_KM`)}, clear ${await A.ev(`BAC_CLEAR_THRESHOLD`)}`);
+// The elimination band is the published 95% population span, not the +/-1 SD it
+// used to be. Asserted outright: widening it was the point of the change, so a
+// silent narrowing later should fail here rather than quietly shrink the curves.
+const pageVmax = await A.ev(`VMAX_PER_HOUR`);
+ok('MA.0b the elimination band is the 95% population span 0.010-0.022 %/h',
+  pageVmax.upper === VMAX.upper && pageVmax.central === VMAX.central && pageVmax.lower === VMAX.lower,
+  JSON.stringify(pageVmax));
 
 const shotG = grams(1.5, 40);
 ok('MA.1 ethanol mass: a 1.5 oz 40% shot is 14.00 g', near(shotG, 14.0, 0.01), shotG.toFixed(4));
@@ -119,12 +134,21 @@ const beerG = grams(12, 5);
 const std = await A.ev(`document.getElementById('metricStandardDrinks').textContent`);
 ok('MA.14 standard drinks pod: 12 oz at 5% is 1.0', std === `${(beerG / 14).toFixed(1)} Std Drinks` && std === '1.0 Std Drinks', std);
 
+// The r the page should be using for a 200 lb male with no height entered, and
+// the band around it — both computed here, then fed to the engine. If the page
+// resolved r differently the pod checks below would disagree with these.
+const rNoHeight = seidl('male', 200, AVG_HEIGHT_CM.male);
 const engine = await A.ev(`(() => {
   const { drinks } = getDrinksData();
   const firstStart = Math.min(...drinks.map(d => d.startMinutes));
   const lastFinish = Math.max(...drinks.map(d => d.finishMinutes));
-  const run = (r, v) => simulateCurve(drinks, 200 * 453.592, r, v, firstStart - 60, lastFinish + 36 * 60, lastFinish);
-  return { central: run(0.68, 0.015), upper: run(0.60, 0.012), lower: run(0.76, 0.018), firstStart };
+  const run = (r, v) => simulateCurve(drinks, 200 * ${LB_G}, r, v, firstStart - 60, lastFinish + 36 * 60, lastFinish);
+  return {
+    central: run(${rNoHeight}, ${VMAX.central}),
+    upper: run(${rNoHeight * (1 - R_BAND_NO_HEIGHT)}, ${VMAX.upper}),
+    lower: run(${rNoHeight * (1 + R_BAND_NO_HEIGHT)}, ${VMAX.lower}),
+    firstStart
+  };
 })()`);
 const peakPod = await A.ev(`document.getElementById('metricPeakCentral').textContent`);
 ok('MA.15 the peak pod equals the engine’s exact peak', peakPod === `${engine.central.peak.toFixed(3)}%`, `${peakPod} vs ${engine.central.peak.toFixed(3)}%`);

@@ -53,6 +53,7 @@ count.
 | ID | Check |
 |---|---|
 | MA.0 | The page's Km and clear threshold are the ones this script assumes |
+| MA.0b | The elimination band is the published 95% population span, 0.010–0.022 %/h |
 | MA.1 | A 1.5 oz 40% shot is 14.00 g of ethanol |
 | MA.2–MA.3 | Conservation with elimination off: the final BAC is exactly total/(weight×r)×100 — instant and over 90 minutes |
 | MA.4 | With elimination off every sample equals the absorption closed form, within 1e-9 |
@@ -159,14 +160,21 @@ The optional height input. Given one, the Widmark factor `r` is regressed on mas
 
 | ID | Check |
 |---|---|
-| BD.1–BD.2 | With no height, the 0.68 / 0.55 sex averages still apply |
+| BD.1–BD.2 | With no height, the regression runs at the average height for the sex |
 | BD.3–BD.4 | With a height, both sexes use the regressed `r` instead |
 | BD.5–BD.6 | Taller at the same weight peaks lower; heavier at the same height peaks lower |
 | BD.7 | An extreme build is clamped to a possible `r` — the raw regression returns −0.47 for a 650 lb 4'6" body |
 | BD.8–BD.9 | A cleared or impossible height falls back to the sex average rather than guessing |
 | BD.10 | The band still brackets the central estimate |
-| BD.11–BD.12 | The panel reports the fraction in use, and invites a height again when cleared |
+| BD.11–BD.12 | The panel reports the fraction in use and what it is compared with, and says so when assuming |
+| BD.12b | Stating exactly the average height changes nothing — the two tiers meet without a seam |
 | BD.13 | No page errors |
+
+BD.12b is the check that keeps the tiers honest. There is one route to `r`, Seidl's regression, and the tiers differ
+only in where the height comes from — measured, or the population average. So entering the average height outright
+must produce an identical curve. Under the old per-sex constants it did not: a 150 lb woman's peak moved about 11%
+the moment she typed a height, on no new information about her. Away from the average the estimate does move, and
+should — a 6'2" man really does hold about 10% more water than an average-height one of his weight.
 
 ## 09-composition (`browser/09-composition.mjs`)
 

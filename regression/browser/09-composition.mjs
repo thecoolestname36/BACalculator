@@ -36,7 +36,7 @@ const bounds = async () => {
 const peakFor = (lb, r, food) => A.ev(`(() => {
   const { drinks } = getDrinksData();
   const lastFinish = Math.max(...drinks.map(d => d.finishMinutes));
-  return simulateCurve(drinks, ${lb} * 453.592, ${r}, 0.015, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish, ${food}).peak;
+  return simulateCurve(drinks, ${lb} * 453.59237, ${r}, 0.0155, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish, ${food}).peak;
 })()`);
 
 await A.click('#addDrinkNowBtn'); // one craft beer, 16oz 6.7%
@@ -129,7 +129,7 @@ ok('CO.17 a declared meal barely moves the upper curve', mealHigh <= emptyHigh &
 const peakMinuteFor = food => A.ev(`(() => {
   const { drinks } = getDrinksData();
   const lastFinish = Math.max(...drinks.map(d => d.finishMinutes));
-  return simulateCurve(drinks, 200 * 453.592, 0.7, 0.015, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish, ${food}).peakMinute;
+  return simulateCurve(drinks, 200 * 453.59237, 0.7, 0.0155, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish, ${food}).peakMinute;
 })()`);
 const [peakEmpty, peakMeal] = [await peakMinuteFor(1), await peakMinuteFor(0.67)];
 ok('CO.18 food scales the dose and barely moves the peak, rather than delaying it',

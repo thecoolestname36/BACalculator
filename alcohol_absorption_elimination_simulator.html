@@ -289,6 +289,27 @@
   const MAX_SIMULATION_HOURS_AFTER_LAST_FINISH = 36;
   const SAMPLE_STEP_MINUTES = 5;
 
+  // How much ethanol a drink holds, in one place: fluid ounces to millilitres,
+  // times the alcohol fraction, times ethanol's density. A standard drink is
+  // 14 g of it by the US definition.
+  const ML_PER_FL_OZ = 29.5735;
+  const ETHANOL_DENSITY_G_PER_ML = 0.789;
+  const STANDARD_DRINK_GRAMS = 14;
+  function ethanolGrams(volumeOz, abvPercent) {
+    return volumeOz * ML_PER_FL_OZ * (abvPercent / 100) * ETHANOL_DENSITY_G_PER_ML;
+  }
+
+  // Elimination, as %BAC per hour at saturation. A forensic review of 8 studies
+  // and 425 subjects puts the weighted average at 0.0155 +/- 0.0029 %/h and 95%
+  // of the population between 0.010 and 0.022, so that is the span used here.
+  //
+  // It was 0.012 / 0.015 / 0.018 before, which is about +/-1 SD: roughly three
+  // people in ten fell outside a band the app presents as a worst-to-best case,
+  // and the ones outside the slow edge are told they are clear before they are.
+  // Widening it is the honest direction even though it makes every answer less
+  // precise.
+  const VMAX_PER_HOUR = { upper: 0.010, central: 0.0155, lower: 0.022 };
+
   // --- Food ------------------------------------------------------------------
   // Food is modelled as a cut in how much ethanol reaches the blood at all, not
   // as a delay. The intuition that a meal pushes the peak later is not what the
@@ -485,14 +506,19 @@
 
   // --- Volume of distribution ----------------------------------------------
   // The Widmark factor r is the fraction of body mass the alcohol spreads into:
-  // essentially body water over body mass. One constant per sex has to stand in
-  // for everyone, and it is furthest out for the people whose build is least
-  // average — fat holds little water, so a heavier person's true r is lower than
-  // the constant, and the fixed value understates their peak.
+  // essentially body water over body mass.
   //
-  // Given a height, r is instead regressed on mass and height per Seidl, Jensen
-  // & Alt (2000), "The calculation of blood ethanol concentrations in males and
-  // females", Int J Legal Med 114:71-77:
+  // There is one route to r, Seidl's regression on mass and height, and the
+  // tiers below differ only in where the height comes from — measured, or the
+  // population average for the sex. Tape measurements, when given, replace the
+  // regression with the mechanistic chain further down. Deliberately there is no
+  // fourth path and no bare per-sex constant: the old 0.68 / 0.55 pair was
+  // Widmark's from 1932, it disagreed with every other number in this file by
+  // 10-20%, and the disagreement showed up as a jump in the user's figures the
+  // moment they typed a height.
+  //
+  // Seidl, Jensen & Alt (2000), "The calculation of blood ethanol concentrations
+  // in males and females", Int J Legal Med 114:71-77:
   //   men    r = 0.31608 - 0.004821 x kg + 0.004632 x cm
   //   women  r = 0.31223 - 0.006446 x kg + 0.004466 x cm
   const SEIDL = {
@@ -503,12 +529,11 @@
   // keeps extrapolating down to values no body can have. Clamp to a plausible
   // span rather than trust it there.
   const R_MIN = 0.40, R_MAX = 0.90;
-  // Height pins down the central estimate but says nothing about how far the
-  // individual sits from the regression, so the band keeps the width it has
-  // without a height (about +/-12% of the sex average) rather than pretending
-  // the uncertainty has gone.
-  const R_BAND_FRACTION = 0.12;
+  // Measured heights for US adults 20 and over, CDC NCHS: 68.9 in and 63.6 in.
+  // Used only to stand in for a height nobody has given.
+  const AVERAGE_HEIGHT_CM = { male: 175.0, female: 161.5 };
   const LB_PER_KG = 0.45359237;
+  const G_PER_LB = LB_PER_KG * 1000;
 
   // Body composition, when the tape measurements are given, is the most direct
   // route to r there is. The DoD circumference equations give body fat from a
@@ -523,12 +548,20 @@
   const FFM_HYDRATION = 0.724;      // water fraction of fat-free mass
   const BLOOD_WATER_FRACTION = 0.80;
   const R_PER_LEAN_FRACTION = FFM_HYDRATION / BLOOD_WATER_FRACTION; // 0.905
-  // The tape method carries about +/-5 points of body fat against a reference
-  // method (its own validation says 3.5; independent work against a
-  // three-compartment model found 5.2), which is +/-6% of r, and the two
-  // hydration constants add a little. Narrower than the +/-12% that height
-  // alone earns, and honestly short of a measurement.
-  const R_BAND_FRACTION_COMPOSITION = 0.07;
+
+  // How wide the band around r is, by what the user has told us. One table, so
+  // the three tiers cannot drift apart.
+  //   composition  the tape carries about +/-5 points of body fat against a
+  //                reference method (its own validation claims 3.5; independent
+  //                work against a three-compartment model found 5.2), which is
+  //                +/-6% of r, and the hydration constants add a little.
+  //   height       inherited from the original per-sex band and not otherwise
+  //                sourced: Seidl's published residual error is not in any copy
+  //                of the paper obtained so far. Left alone rather than guessed.
+  //   average      the above, plus the cost of assuming a height. US adult
+  //                height SD is about 7.4 cm, worth 0.0343 of r through Seidl's
+  //                per-cm term, so roughly 5% on top of the 12%, in quadrature.
+  const R_BAND_FRACTION = { composition: 0.07, height: 0.12, average: 0.13 };
 
   function widmarkRFromBody(sex, weightLb, heightCm) {
     const c = SEIDL[sex] ?? SEIDL.male;
@@ -599,6 +632,40 @@
     if (neck === null || waist === null) return null;
     if (sex === 'female' && hip === null) return null;
     return navyBodyFatPercent(sex, { neck, waist, hip, heightIn });
+  }
+
+  /**
+   * The one place r is decided. Every curve, pod and panel reads this, so the
+   * number on screen and the number in the simulation cannot disagree.
+   *
+   * Tiers, best information first: measured body composition, then a measured
+   * height through Seidl, then Seidl again with the average height for the sex.
+   * The band widens as the information thins. `assumed` is the same weight at
+   * average height, which the panels use to say what the height actually
+   * changed — it is never the simulated value.
+   */
+  function resolveDistributionVolume(sex, weightLb) {
+    const assumed = widmarkRFromBody(sex, weightLb, AVERAGE_HEIGHT_CM[sex] ?? AVERAGE_HEIGHT_CM.male);
+    const heightCm = getHeightCm();
+    const bodyFatPercent = getBodyFatPercent();
+
+    let source, central;
+    if (bodyFatPercent !== null) {
+      source = 'composition';
+      central = widmarkRFromComposition(bodyFatPercent);
+    } else if (heightCm !== null) {
+      source = 'height';
+      central = widmarkRFromBody(sex, weightLb, heightCm);
+    } else {
+      source = 'average';
+      central = assumed;
+    }
+    const band = R_BAND_FRACTION[source];
+    return {
+      source, central, assumed, band, heightCm, bodyFatPercent,
+      upper: central * (1 - band),   // least body water: the highest curve
+      lower: central * (1 + band)
+    };
   }
 
   function formatTimeHHMM(date) {
@@ -1022,7 +1089,7 @@
         finishDate,
         volumeOz,
         abv,
-        ethanolGrams: volumeOz * 29.5735 * (abv / 100) * 0.789
+        ethanolGrams: ethanolGrams(volumeOz, abv)
       });
     });
 
@@ -1285,25 +1352,31 @@
   // Says which information the distribution volume came from, so the band's
   // width is never a mystery. The hip field only appears for the equation that
   // uses it.
-  function renderBodyPanels({ rSource, rCentral, bodyFatPercent, preset, heightCm }) {
+  function renderBodyPanels({ r, preset, weightUsable }) {
     const female = preset === 'female';
     document.getElementById('measureHipWrap')?.classList.toggle('hidden', !female);
+    // Every figure below is read off the resolver, including the comparison
+    // value, so the prose cannot drift away from what is being simulated.
+    const pct = value => `${(value * 100).toFixed(0)}%`;
+    const band = source => `±${Math.round(R_BAND_FRACTION[source] * 100)}%`;
 
     const height = document.getElementById('heightEffect');
     if (height) {
-      height.textContent = rSource === 'average'
-        ? 'Add your height and the model estimates how much of your body the alcohol spreads into, instead of assuming an average for your sex.'
-        : `Using your build: alcohol spreads into ${(rCentral * 100).toFixed(0)}% of your body mass, against ${female ? '55' : '68'}% for an average ${female ? 'woman' : 'man'}.`;
+      height.textContent = !weightUsable
+        ? 'Enter a weight the model can use, and your height refines how far the alcohol spreads.'
+        : r.source === 'average'
+          ? `No height given, so this assumes an average one for your sex: alcohol spreads into ${pct(r.assumed)} of your body mass. Your own height replaces the assumption.`
+          : `Using your build: alcohol spreads into ${pct(r.central)} of your body mass, against ${pct(r.assumed)} at an average height for your weight.`;
     }
 
     const readout = document.getElementById('bodyFatReadout');
-    if (readout) readout.textContent = bodyFatPercent === null ? '' : `${bodyFatPercent.toFixed(1)}% body fat`;
+    if (readout) readout.textContent = r.bodyFatPercent === null ? '' : `${r.bodyFatPercent.toFixed(1)}% body fat`;
 
     const composition = document.getElementById('compositionEffect');
     if (!composition) return;
-    if (rSource === 'composition') {
-      composition.textContent = `Measured build: alcohol spreads into ${(rCentral * 100).toFixed(0)}% of your body mass, and the range is narrower than a height alone can justify (±${Math.round(R_BAND_FRACTION_COMPOSITION * 100)}% rather than ±${Math.round(R_BAND_FRACTION * 100)}%).`;
-    } else if (heightCm === null) {
+    if (r.source === 'composition') {
+      composition.textContent = `Measured build: alcohol spreads into ${pct(r.central)} of your body mass, and the range is narrower than a height alone can justify (${band('composition')} rather than ${band('height')}).`;
+    } else if (r.heightCm === null) {
       composition.textContent = 'Add a height first, then neck and waist, and the model works out your body fat instead of inferring it from your build.';
     } else {
       composition.textContent = female
@@ -1341,34 +1414,14 @@
 
     // The band is a worst-case / best-case envelope, not a confidence interval: the
     // upper curve pairs the smallest distribution volume with the slowest clearance
-    // and the food that helped least, the lower curve the opposite. %BAC per hour
-    // at saturation (Vmax).
+    // and the food that helped least, the lower curve the opposite.
     //
-    // r comes from the best information on offer, and the band narrows as that
-    // improves: tape measurements give it mechanistically, a height alone gives a
-    // regression on build, and with neither it falls back to a sex average. This
-    // sits ahead of the guard below so the panels still explain themselves on a
-    // page with no drinks on it yet.
-    const heightCm = getHeightCm();
-    const bodyFatPercent = getBodyFatPercent();
-    let rUpper, rCentral, rLower, rSource;
-    if (bodyFatPercent !== null) {
-      rSource = 'composition';
-      rCentral = widmarkRFromComposition(bodyFatPercent);
-      rUpper = rCentral * (1 - R_BAND_FRACTION_COMPOSITION);
-      rLower = rCentral * (1 + R_BAND_FRACTION_COMPOSITION);
-    } else if (heightCm !== null && weightUsable) {
-      rSource = 'height';
-      rCentral = widmarkRFromBody(preset, weight, heightCm);
-      rUpper = rCentral * (1 - R_BAND_FRACTION);
-      rLower = rCentral * (1 + R_BAND_FRACTION);
-    } else {
-      rSource = 'average';
-      rUpper = preset === 'female' ? 0.49 : 0.60;
-      rCentral = preset === 'female' ? 0.55 : 0.68;
-      rLower = preset === 'female' ? 0.63 : 0.76;
-    }
-    renderBodyPanels({ rSource, rCentral, bodyFatPercent, preset, heightCm });
+    // Resolved ahead of the guard below so the panels still explain themselves on
+    // a page with no drinks on it yet. An unusable weight would poison the
+    // regression, so that case resolves at the average weight instead and only
+    // the explanatory text uses it; no curve is drawn either way.
+    const r = resolveDistributionVolume(preset, weightUsable ? weight : 160);
+    renderBodyPanels({ r, preset, weightUsable });
 
     const foodState = getFoodState();
     const [foodUpper, foodCentral, foodLower] = FOOD_BIOAVAILABILITY[foodState].factors;
@@ -1386,21 +1439,22 @@
     }
 
     const totalEthanolGrams = drinks.reduce((sum, drink) => sum + drink.ethanolGrams, 0);
-    document.getElementById('metricStandardDrinks').textContent = `${(totalEthanolGrams / 14).toFixed(1)} Std Drinks`;
-
-    const vmaxUpper = 0.012;
-    const vmaxCentral = 0.015;
-    const vmaxLower = 0.018;
+    document.getElementById('metricStandardDrinks').textContent = `${(totalEthanolGrams / STANDARD_DRINK_GRAMS).toFixed(1)} Std Drinks`;
 
     const firstStart = Math.min(...drinks.map(d => d.startMinutes));
     const lastFinish = Math.max(...drinks.map(d => d.finishMinutes));
     const timelineStart = firstStart - 60;
     const timelineEnd = lastFinish + MAX_SIMULATION_HOURS_AFTER_LAST_FINISH * 60;
-    const bodyWeightGrams = weight * 453.592;
+    const bodyWeightGrams = weight * G_PER_LB;
 
-    const upper = simulateCurve(drinks, bodyWeightGrams, rUpper, vmaxUpper, timelineStart, timelineEnd, lastFinish, foodUpper);
-    const central = simulateCurve(drinks, bodyWeightGrams, rCentral, vmaxCentral, timelineStart, timelineEnd, lastFinish, foodCentral);
-    const lower = simulateCurve(drinks, bodyWeightGrams, rLower, vmaxLower, timelineStart, timelineEnd, lastFinish, foodLower);
+    // The three curves differ only in which end of each range they take, and
+    // they are consistent about it: the upper curve is the least body water, the
+    // slowest clearance and the food that helped least, all at once.
+    const curveFor = (which, food) => simulateCurve(
+      drinks, bodyWeightGrams, r[which], VMAX_PER_HOUR[which], timelineStart, timelineEnd, lastFinish, food);
+    const upper = curveFor('upper', foodUpper);
+    const central = curveFor('central', foodCentral);
+    const lower = curveFor('lower', foodLower);
 
     const peakCentral = central.peak;
     const peakLowBound = lower.peak;
