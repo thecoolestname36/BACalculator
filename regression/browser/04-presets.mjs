@@ -6,7 +6,7 @@ await closeAll();
 let A = await open();
 
 const buttons = () => A.ev(`[...document.querySelectorAll('#presetsButtonGroup button span:first-child')].map(s => s.textContent.trim()).join(',')`);
-ok('PS.1 the default presets, food among them', await buttons() === 'Craft Beer,Beer Can,Wine,Shot,Food', await buttons());
+ok('PS.1 the default presets, food among them', await buttons() === 'Beer,Wine,Shot,Food', await buttons());
 
 // Selecting Wine makes it what Add now adds.
 await A.ev(`selectPresetGroup('wine')`);
@@ -31,7 +31,7 @@ ok('PS.5 the edited preset survives a reload', (await buttons()).includes('Port'
 // Broken storage: the defaults come back instead of a crash.
 await A.close();
 A = await open({ init: `localStorage.setItem('bac_simulator_presets', 'null')` });
-ok('PS.6 localStorage "null" falls back to the defaults', await buttons() === 'Craft Beer,Beer Can,Wine,Shot,Food', await buttons());
+ok('PS.6 localStorage "null" falls back to the defaults', await buttons() === 'Beer,Wine,Shot,Food', await buttons());
 
 await A.close();
 A = await open({ init: `localStorage.setItem('bac_simulator_presets', JSON.stringify({ good: { label: 'Good', volume: 10, abv: 5 }, bad: { label: '', volume: -2, abv: 400 } }))` });
@@ -72,8 +72,23 @@ await A.click('#addDrinkNowBtn');
 ok('PS.12 and goes back to logging a drink when a drink preset is selected',
   await A.ev(`document.querySelectorAll('.drink-row').length`) === 1, String(await A.ev(`document.querySelectorAll('.drink-row').length`)));
 
+// The selection is part of the setup, so it is remembered like the presets are.
+await A.close();
+A = await open();
+await A.ev(`selectPresetGroup('shot')`);
+await A.close();
+A = await open({ fresh: false });
+ok('PS.13 the selected preset is remembered across a reload',
+  (await A.ev(`selectedPresetKey`)) === 'shot'
+  && (await A.ev(`document.querySelector('#presetsButtonGroup button[aria-pressed="true"] span').textContent.trim()`)) === 'Shot',
+  await A.ev(`selectedPresetKey`));
+await A.close();
+A = await open({ init: `localStorage.setItem('bac_simulator_selected_preset', 'no_such_preset')` });
+ok('PS.14 a selection naming a preset that is gone falls back to the first',
+  (await A.ev(`selectedPresetKey`)) === 'beer', await A.ev(`selectedPresetKey`));
+
 const errs = A.errors();
-ok('PS.13 no page errors', errs.length === 0, errs.join(' | '));
+ok('PS.15 no page errors', errs.length === 0, errs.join(' | '));
 
 await A.ev(`localStorage.clear()`); // leave the profile clean for the next script
 await A.close();

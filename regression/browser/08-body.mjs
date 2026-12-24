@@ -32,7 +32,7 @@ const peakForR = (lb, r) => A.ev(`(() => {
   return simulateCurve(drinks, ${lb} * ${LB_PER_KG * 1000}, ${r}, 0.0155, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish).peak;
 })()`);
 
-await A.click('#addDrinkNowBtn'); // one craft beer, 16oz 6.7%
+await A.click('#addDrinkNowBtn'); // one beer, 16oz 5%
 
 // With no height, the regression runs at the average height for the sex.
 await setBody(200, 'male');

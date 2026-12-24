@@ -38,7 +38,7 @@ const peakFor = (lb, r, food) => A.ev(`(() => {
   return simulateCurve(drinks, ${lb} * 453.59237, ${r}, 0.0155, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish, ${food}).peak;
 })()`);
 
-await A.click('#addDrinkNowBtn'); // one craft beer, 16oz 6.7%
+await A.click('#addDrinkNowBtn'); // one beer, 16oz 5%
 
 // --- Body fat from the tape -------------------------------------------------
 const mFat = navyMale(38, 16, 70);
@@ -52,12 +52,19 @@ ok('CO.3 r comes from the lean fraction, not from height and weight',
   `r=${rFromFat(mFat).toFixed(4)} (Seidl would give ${(await A.ev(`widmarkRFromBody('male', 200, 177.8)`)).toFixed(4)})`);
 
 // The whole point: measurements narrow the band that a height alone leaves.
+// The pod rounds to three decimals, and one beer is too small a dose for the
+// two bands to print differently, so this check uses a heavier one and puts it
+// back afterwards.
+await A.setValue('.drink-row .drink-vol', '24');
+await A.setValue('.drink-row .drink-abv', '12');
 const measured = await bounds();
 await setBody({}); // same body, measurements cleared
 const heightOnly = await bounds();
 ok('CO.4 measurements narrow the band a height alone leaves',
   (measured.hi - measured.lo) < (heightOnly.hi - heightOnly.lo),
   `measured ${measured.text} vs height-only ${heightOnly.text}`);
+await A.setValue('.drink-row .drink-vol', '16');
+await A.setValue('.drink-row .drink-abv', '5');
 
 // Two bodies of identical height and weight but different composition: the whole
 // reason height+weight is not enough. Seidl hands both of them the same r.
@@ -206,7 +213,7 @@ const stdDrinks = () => A.ev(`document.getElementById('metricStandardDrinks').te
 const noFoodDrinks = await stdDrinks();
 await A.ev(`addMealRow()`);
 await setMeal('20:00', 'meal');
-const expected = `${(16 * 29.5735 * 0.067 * 0.789 / 14).toFixed(1)} Std Drinks`;
+const expected = `${(16 * 29.5735 * 0.05 * 0.789 / 14).toFixed(1)} Std Drinks`;
 ok('CO.24 the standard-drinks pod counts what was poured, whatever was eaten',
   noFoodDrinks === await stdDrinks() && noFoodDrinks === expected, `${noFoodDrinks} vs ${await stdDrinks()}, expected ${expected}`);
 
