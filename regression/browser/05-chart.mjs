@@ -1,6 +1,7 @@
-// CH: the chart — the three curves, the amber drink boxes (painted where the drink is, on or off the sample grid, and
-// past midnight on a long night), and tapping the canvas to read values. Needs the internet once: Chart.js is a CDN script.
-import { open, ok, done, closeAll, row } from './lib.mjs';
+// CH: the chart — the three curves, the timeline markers (a drink's window in blue and a meal in amber, painted at the
+// right minute on or off the sample grid and past midnight on a long night), and tapping the canvas to read values.
+// Needs the internet once: Chart.js is a CDN script.
+import { open, ok, done, closeAll, row, sleep } from './lib.mjs';
 
 await closeAll();
 const A = await open({ init: 'localStorage.clear()', chart: true });
@@ -35,6 +36,7 @@ ok('CH.2 the drink box lays blue over the background where the drink is, and not
 // Probed at the tab on the top edge, which is solid where the line is dashed.
 await A.ev(`selectPresetGroup('food'); addSelectedPreset('now'); selectPresetGroup('beer')`);
 await A.waitFor(`bacChartInstance.options.plugins.timelineMarkersPlugin.meals.length === 1`);
+await sleep(250);
 const mealPaint = await A.ev(`(() => {
   const o = bacChartInstance.options.plugins.timelineMarkersPlugin;
   const x = bacChartInstance.scales.x.getPixelForValue((o.meals[0].startMinutes - o.timelineStart) / 5);
@@ -50,6 +52,7 @@ await A.ev(`document.querySelectorAll('.meal-row').forEach(r => removeMealRow(r.
 await A.click('#planDrinkBtn');
 await A.setValue(`${row(1)} .drink-start`, '20:07');
 await A.waitFor(`bacChartInstance.options.plugins.timelineMarkersPlugin.drinks.length === 2`);
+await sleep(250); // the options update before the canvas repaints
 box = await A.ev(`${probe}(1)`);
 ok('CH.3 a drink between samples is still painted at its minute', Number.isFinite(box.x) && box.inside.b > box.inside.r, JSON.stringify(box));
 

@@ -132,7 +132,9 @@ way back. Revisit this at v1.0, when stored data starts having to survive releas
 | CH.10 | No page errors |
 
 One hue, one meaning. A drink's window is blue on the chart because a drink is blue in the list, and food is amber in
-both — amber used to mark drinks here while marking food in the list, the same colour saying two opposite things. The
+both, and nothing else is: the upper band curve is rose (validated against blue and emerald for colour-vision
+separation and contrast) so amber belongs to food alone. Amber used to mark drinks here while marking food in the
+list, the same colour saying two opposite things. The
 chart surface is itself slate, so CH.2 cannot ask "is it blue": it asks whether the window *adds* blue over the
 background. The band is kept faint because it is context, not a series, and the central curve is blue too.
 
