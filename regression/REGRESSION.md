@@ -106,8 +106,17 @@ count.
 | CH.2 | The amber drink box is painted where the drink is, and not elsewhere (canvas pixels) |
 | CH.3 | A drink between the 5-minute samples is still painted at its minute (positions come from minutes, not label lookup) |
 | CH.4 | Past 24 hours every drink box is finite and in order (clock labels repeat; no label-collision jumps) |
-| CH.5 | The first tap on the canvas selects a point and the legend shows that point's exact value (no focus needed first) |
-| CH.6 | No page errors |
+| CH.5 | The first tap on the canvas selects a point and the legend shows that point's exact value (no focusing tap first) |
+| CH.6 | A vertical drag scrolls the page and leaves the readout untouched |
+| CH.7 | A drag the browser claims for scrolling (pointercancel) reads nothing |
+| CH.8 | A horizontal drag scrubs the curve and the legend follows |
+| CH.9 | A mouse press reads the point immediately, without waiting for release |
+| CH.10 | No page errors |
+
+CH.6–CH.8 exist because the canvas is `touch-action: pan-y`: the browser owns vertical drags and leaves horizontal
+ones to the page. A finger that starts on the chart and slides down to scroll must not drag the readout sideways with
+it. A `document.activeElement` gate used to enforce that; it was removed as a bug (it also swallowed the first tap)
+and the regression shipped in v0.1. Touch now reads nothing on contact and waits to see what the gesture becomes.
 
 ## 06-hardening (`browser/06-hardening.mjs`)
 

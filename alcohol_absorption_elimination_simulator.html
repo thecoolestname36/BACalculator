@@ -1008,7 +1008,11 @@
     const ctx = canvas.getContext('2d');
     if (bacChartInstance) bacChartInstance.destroy();
 
-    let isPointerDown = false;
+    // The gesture in progress, if any. A touch that starts on the chart may turn
+    // out to be the page being scrolled, so nothing is read until the gesture has
+    // declared itself. See the pointer handlers below.
+    let gesture = null;
+    const SCRUB_SLOP_PX = 8;
 
     bacChartInstance = new Chart(ctx, {
       type: 'line',
@@ -1117,29 +1121,59 @@
       }
     };
 
-    canvas.onpointerdown = (e) => {
-      // Focus explicitly: pointerdown fires before click-focus, and some
-      // touch browsers never focus a non-input element on tap.
+    // Reading the chart must never fight scrolling the page. The canvas is
+    // touch-action: pan-y, so the browser owns vertical drags and leaves
+    // horizontal ones to us; a finger that starts on the chart and slides down
+    // the page must scroll it and leave the readout where it was. So a touch
+    // reads nothing on contact: it waits to see what the gesture becomes. A
+    // clearly horizontal slide scrubs the curve, a tap that goes nowhere reads
+    // the point under it on release, and a vertical drag is the page's.
+    // A mouse has no such conflict, so it reads on press and scrubs on drag.
+    const beginScrub = (e) => {
+      gesture.scrubbing = true;
       canvas.focus({ preventScroll: true });
-      isPointerDown = true;
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-      activatePointAtEvent(e);
     };
 
-    canvas.onpointermove = (e) => {
-      if (!isPointerDown) return;
-      activatePointAtEvent(e);
-    };
-
-    const endPointerDrag = (e) => {
-      if (isPointerDown) {
-        isPointerDown = false;
-        try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+    canvas.onpointerdown = (e) => {
+      gesture = { id: e.pointerId, x0: e.clientX, y0: e.clientY, scrubbing: false };
+      if (e.pointerType === 'mouse') {
+        beginScrub(e);
+        activatePointAtEvent(e);
       }
     };
 
-    canvas.onpointerup = endPointerDrag;
-    canvas.onpointercancel = endPointerDrag;
+    canvas.onpointermove = (e) => {
+      if (!gesture || e.pointerId !== gesture.id) return;
+      if (!gesture.scrubbing) {
+        const dx = Math.abs(e.clientX - gesture.x0);
+        const dy = Math.abs(e.clientY - gesture.y0);
+        // Take the gesture over only once it is clearly sideways. While it is
+        // still short, or mostly vertical, it may yet become a page scroll.
+        if (Math.hypot(dx, dy) < SCRUB_SLOP_PX || dy >= dx) return;
+        beginScrub(e);
+      }
+      activatePointAtEvent(e);
+    };
+
+    canvas.onpointerup = (e) => {
+      if (!gesture || e.pointerId !== gesture.id) return;
+      const moved = Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0);
+      // A tap: it never became a scroll or a scrub, so read the point under it.
+      if (!gesture.scrubbing && moved < SCRUB_SLOP_PX) {
+        canvas.focus({ preventScroll: true });
+        activatePointAtEvent(e);
+      }
+      try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      gesture = null;
+    };
+
+    // The browser claimed the gesture for scrolling: drop it without reading.
+    canvas.onpointercancel = (e) => {
+      if (!gesture || e.pointerId !== gesture.id) return;
+      try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      gesture = null;
+    };
 
     updateLegendValues(peakHighBound, peakCentral, peakLowBound);
 

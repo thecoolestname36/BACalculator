@@ -42,26 +42,60 @@ const longNight = await A.ev(`(() => {
 })()`);
 ok('CH.4 past 24 hours every drink box is finite and in order (no label-collision jumps)', longNight.over24h && longNight.ordered, JSON.stringify(longNight));
 
-// Tapping the canvas reads the curves at that point — on the first tap (no focus needed first).
-const tap = await A.ev(`(() => {
+// Reading the chart must not fight scrolling the page. The canvas is touch-action: pan-y, so a finger sliding down
+// the page from the chart belongs to the browser and must leave the readout alone, while a tap or a sideways slide
+// is a deliberate read. This helper plays one gesture and reports what the legend did.
+await A.ev(`window.__gesture = (o) => {
   const canvas = document.getElementById('bacChart');
-  const i = Math.floor(bacChartInstance.data.labels.length / 2); // mid-curve: a non-zero value away from the preselected peak
-  const before = document.getElementById('legendValCentral').textContent;
-  const el = bacChartInstance.getDatasetMeta(1).data[i];
   const rect = canvas.getBoundingClientRect();
-  canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, clientX: rect.left + el.x, clientY: rect.top + el.y }));
-  canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, clientX: rect.left + el.x, clientY: rect.top + el.y }));
-  // Which point the hit test actually chose: sub-pixel rounding can land on a neighbour, which is fine — the legend
-  // must show that point's exact value, and it must be the one we aimed at or next to it.
+  const el = bacChartInstance.getDatasetMeta(1).data[o.index];
+  const x = rect.left + el.x, y = rect.top + el.y;
+  const fire = (type, cx, cy) => canvas.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, pointerId: o.pointerId ?? 1, pointerType: o.pointerType ?? 'touch', clientX: cx, clientY: cy }));
+  const before = document.getElementById('legendValCentral').textContent;
+  fire('pointerdown', x, y);
+  const onDown = document.getElementById('legendValCentral').textContent;
+  const moves = o.moves ?? [];
+  for (const [dx, dy] of moves) fire('pointermove', x + dx, y + dy);
+  const [lx, ly] = moves.length ? moves[moves.length - 1] : [0, 0];
+  fire(o.cancel ? 'pointercancel' : 'pointerup', x + lx, y + ly);
   const active = bacChartInstance.getActiveElements()[0];
-  return { i, before, active: active?.index ?? null, expected: active ? bacChartInstance.data.datasets[1].data[active.index].toFixed(3) + '%' : null, legend: document.getElementById('legendValCentral').textContent };
-})()`);
+  return { before, onDown, after: document.getElementById('legendValCentral').textContent,
+    activeIndex: active?.index ?? null,
+    atActive: active ? bacChartInstance.data.datasets[1].data[active.index].toFixed(3) + '%' : null };
+}`);
+
+const mid = await A.ev(`Math.floor(bacChartInstance.data.labels.length / 2)`);
+
+// A tap: no movement, so it is a deliberate read. It must work on the first touch, with no focusing tap first.
+const tap = await A.ev(`window.__gesture({ index: ${mid} })`);
 ok('CH.5 the first tap selects a point and the legend shows that point’s exact value',
-  tap.active !== null && Math.abs(tap.active - tap.i) <= 1 && tap.legend === tap.expected && tap.expected !== '0.000%' && tap.legend !== tap.before,
+  tap.activeIndex !== null && Math.abs(tap.activeIndex - mid) <= 1 && tap.after === tap.atActive && tap.after !== '0.000%' && tap.after !== tap.before,
   JSON.stringify(tap));
 
+// A finger scrolling the page down from the chart: the readout must not move with it. This is what the canvas's
+// focus gate used to protect, and removing that gate once shipped a regression.
+const scroll = await A.ev(`window.__gesture({ index: ${mid - 40}, moves: [[0, 25], [0, 70], [0, 140]] })`);
+ok('CH.6 a vertical drag scrolls the page and leaves the readout untouched',
+  scroll.after === scroll.before && scroll.onDown === scroll.before, JSON.stringify(scroll));
+
+// The same, but the browser claims the gesture part-way through (what really happens on a touch device). The tap
+// first puts the readout on a point well away from where the drag starts, so an unchanged legend means something.
+await A.ev(`window.__gesture({ index: ${mid} })`);
+const cancelled = await A.ev(`window.__gesture({ index: ${mid - 40}, moves: [[2, 30], [3, 90]], cancel: true })`);
+ok('CH.7 a drag the browser takes over for scrolling reads nothing', cancelled.after === cancelled.before, JSON.stringify(cancelled));
+
+// A sideways slide is a deliberate scrub: it takes over and the readout follows the finger.
+const scrub = await A.ev(`window.__gesture({ index: ${mid - 40}, moves: [[14, 1], [48, 2], [96, 3]] })`);
+ok('CH.8 a horizontal drag scrubs the curve and the legend follows',
+  scrub.after !== scrub.before && scrub.after === scrub.atActive && scrub.activeIndex > mid - 40, JSON.stringify(scrub));
+
+// A mouse has no scrolling conflict, so it reads on press rather than waiting for release.
+const mouse = await A.ev(`window.__gesture({ index: ${mid + 20}, pointerType: 'mouse' })`);
+ok('CH.9 a mouse press reads the point immediately', mouse.onDown !== mouse.before && mouse.onDown === mouse.after, JSON.stringify(mouse));
+
 const errs = A.errors();
-ok('CH.6 no page errors', errs.length === 0, errs.join(' | '));
+ok('CH.10 no page errors', errs.length === 0, errs.join(' | '));
 
 await A.ev(`localStorage.clear()`);
 await A.close();
