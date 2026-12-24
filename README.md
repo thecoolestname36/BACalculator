@@ -116,9 +116,19 @@ Because a Michaelis–Menten curve approaches zero asymptotically and never arri
 zero". The app reports **time below 0.01%** instead — under every legal limit and near the practical floor of
 evidential instruments.
 
-The three curves are a worst-case / best-case envelope rather than a confidence interval: the upper pairs the smallest
-distribution volume with the slowest clearance and the food that helped least, the lower pairs the opposite. One
-function resolves `r` and its band from whatever the user has supplied, and every curve, pod and explanatory line
+The three curves are a **95% interval**, combined rather than cornered. Distribution volume and elimination rate are
+near enough independent, so the curve where both sit at their 2.5th percentile at once is about a 1-in-1600 case, not
+the 1-in-40 a band is meant to describe. Each is varied on its own against the central curve and the log deviations
+are added in quadrature — always inside the corner, since `sqrt(a² + b²) ≤ a + b`. For eight drinks that moves the
+slow edge from 22h36 to 20h14; the centre does not move at all. Independence is an assumption: if lean mass raised
+both `r` and the clearance rate together, the extremes would co-occur more often than this allows.
+
+**Food is deliberately not one of the quadrature terms.** `r` and `Vmax` are population distributions, real measured
+variation. The food spread is not — it is how little the model is willing to believe an unverifiable self-report.
+Averaging that in would let someone lower their own worst case by saying they ate, so it stays at the edge and the
+upper curve still assumes the meal barely helped.
+
+One function resolves `r` and its band from whatever the user has supplied, and every curve, pod and explanatory line
 reads that same result — including the comparison figures in the prose, so the text cannot drift away from what is
 being simulated.
 

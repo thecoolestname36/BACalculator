@@ -25,6 +25,12 @@ grams/(weight_g × r) × 100. Elimination is Michaelis–Menten, rate = Vmax × 
 integrated over ten sub-minute steps interleaved with absorption. Peak and clear time are tracked per minute inside
 the engine, never read off the chart samples (which are every 5 minutes).
 
+The band is not the corner: `r` and `Vmax` are varied one at a time against the central curve and their log
+deviations added in quadrature, so the bounds are a 95% interval rather than every parameter at its extreme together.
+`02-math.mjs` recomputes that from single-parameter engine runs. Food stays at the edge rather than joining the
+quadrature — CO.22 is what holds that line, since averaging an unverifiable self-report in would let a declared meal
+pull the worst case down.
+
 `02-math.mjs` never compares the engine to itself. Two independent closed forms do the work:
 
 - With **Vmax = 0** the curve is pure absorption, so every point is exactly `total × frac(age)` and the final value is
@@ -67,7 +73,9 @@ count.
 | MA.12 | BAC never negative, never rising after absorption ends |
 | MA.13 | Spreading the same alcohol over 2 hours peaks lower and clears no earlier |
 | MA.14 | The standard-drinks pod: 12 oz at 5% is 1.0 |
-| MA.15–MA.17 | The peak pod and its bounds equal the engine's exact peaks; the bounds bracket the central estimate |
+| MA.15 | The peak pod equals the engine's exact peak |
+| MA.16, MA.16b | The bounds equal the quadrature band recomputed here, and sit inside the corner they replaced |
+| MA.17 | The bounds bracket the central estimate |
 | MA.18–MA.19 | The clear pod, as a duration and as a clock time, equals the engine's clear minute exactly |
 | MA.20 | The pod says what it measures ("Below 0.01%") |
 | MA.21 | Peak falls with weight, rises with the female r presets |

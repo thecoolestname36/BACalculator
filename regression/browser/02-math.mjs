@@ -145,16 +145,29 @@ const engine = await A.ev(`(() => {
   const run = (r, v) => simulateCurve(drinks, 200 * ${LB_G}, r, v, firstStart - 60, lastFinish + 36 * 60, lastFinish);
   return {
     central: run(${rNoHeight}, ${VMAX.central}),
-    upper: run(${rNoHeight * (1 - R_BAND_NO_HEIGHT)}, ${VMAX.upper}),
-    lower: run(${rNoHeight * (1 + R_BAND_NO_HEIGHT)}, ${VMAX.lower}),
+    rUp:  run(${rNoHeight * (1 - R_BAND_NO_HEIGHT)}, ${VMAX.central}),
+    rLo:  run(${rNoHeight * (1 + R_BAND_NO_HEIGHT)}, ${VMAX.central}),
+    vUp:  run(${rNoHeight}, ${VMAX.upper}),
+    vLo:  run(${rNoHeight}, ${VMAX.lower}),
     firstStart
   };
 })()`);
+// The band is not the corner. r and Vmax are varied one at a time against the
+// central curve and their log deviations added in quadrature, which is a real
+// 95% interval rather than every parameter at its extreme at once. Recomputed
+// here from the single-parameter runs, independently of the page's own code.
+const rss = (centre, values, direction) => centre * Math.exp(direction * Math.hypot(
+  ...values.map(v => { const t = Math.log(v / centre); return direction > 0 ? Math.max(0, t) : Math.min(0, t); })));
+const bandPeak = d => rss(engine.central.peak, d > 0 ? [engine.rUp.peak, engine.vUp.peak] : [engine.rLo.peak, engine.vLo.peak], d);
+ok('MA.16b the band is inside the corner it replaced',
+  bandPeak(1) < engine.rUp.peak + (engine.vUp.peak - engine.central.peak) && bandPeak(1) > engine.central.peak,
+  `quadrature ${bandPeak(1).toFixed(4)} vs corner-ish ${(engine.rUp.peak + engine.vUp.peak - engine.central.peak).toFixed(4)}`);
 const peakPod = await A.ev(`document.getElementById('metricPeakCentral').textContent`);
 ok('MA.15 the peak pod equals the engine’s exact peak', peakPod === `${engine.central.peak.toFixed(3)}%`, `${peakPod} vs ${engine.central.peak.toFixed(3)}%`);
 const boundsPod = await A.ev(`document.getElementById('metricPeakBounds').textContent`);
-ok('MA.16 the peak bounds equal the lower and upper engine peaks', boundsPod === `(${engine.lower.peak.toFixed(3)}% – ${engine.upper.peak.toFixed(3)}%)`, boundsPod);
-ok('MA.17 the bounds bracket the central estimate', engine.lower.peak < engine.central.peak && engine.central.peak < engine.upper.peak);
+ok('MA.16 the peak bounds equal the quadrature band computed here',
+  boundsPod === `(${bandPeak(-1).toFixed(3)}% – ${bandPeak(1).toFixed(3)}%)`, `${boundsPod} vs (${bandPeak(-1).toFixed(3)}% – ${bandPeak(1).toFixed(3)}%)`);
+ok('MA.17 the bounds bracket the central estimate', bandPeak(-1) < engine.central.peak && engine.central.peak < bandPeak(1));
 
 await A.click('#clearRangePod');
 const dur = await A.ev(`document.getElementById('metricClearCentral').textContent`);

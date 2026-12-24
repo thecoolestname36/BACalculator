@@ -1384,6 +1384,56 @@
     return 1 - remaining * remaining;
   }
 
+  /**
+   * Combines one parameter's effect at a time into a band, instead of running
+   * every parameter at its extreme at once.
+   *
+   * The corner is the wrong shape. Distribution volume, elimination rate and
+   * how much a meal helped are near enough independent, so the curve where all
+   * three are at their 2.5th percentile together is about a 1-in-1600 case, not
+   * the 1-in-40 the band is meant to describe. Each parameter is varied on its
+   * own against the central curve and the log deviations are added in
+   * quadrature (the delta method), which is a real 95% interval rather than a
+   * stack of worst cases. It is always inside the corner, since
+   * sqrt(a^2 + b^2) <= a + b.
+   *
+   * Independence is the assumption here, and it is an assumption: if lean mass
+   * raised both r and the clearance rate together the extremes would co-occur
+   * more often than this allows, and the band would be slightly too tight.
+   */
+  function rssCombine(centre, values, direction) {
+    // Nothing to take a ratio against; fall back to the extreme of the set.
+    if (!(centre > 0)) return direction > 0 ? Math.max(centre, ...values) : Math.min(centre, ...values);
+    let sumSquares = 0;
+    for (const value of values) {
+      if (!(value > 0)) {
+        if (direction < 0) return 0; // one parameter alone takes this to zero
+        continue;
+      }
+      // Clamped to its own direction, so a parameter can only widen the side it
+      // belongs to: the bounds always bracket the central estimate.
+      const logRatio = Math.log(value / centre);
+      const own = direction > 0 ? Math.max(0, logRatio) : Math.min(0, logRatio);
+      sumSquares += own * own;
+    }
+    return centre * Math.exp(direction * Math.sqrt(sumSquares));
+  }
+
+  /** A band edge shaped like a simulateCurve result, so callers cannot tell. */
+  function combineBand(central, edges, direction) {
+    const clears = edges.map(e => e.clearMinute);
+    return {
+      peak: rssCombine(central.peak, edges.map(e => e.peak), direction),
+      clearMinute: (central.clearMinute === null || clears.some(c => c === null))
+        ? null
+        : Math.round(rssCombine(central.clearMinute, clears, direction)),
+      samples: central.samples.map((sample, i) => ({
+        minute: sample.minute,
+        bac: rssCombine(sample.bac, edges.map(e => e.samples[i].bac), direction)
+      }))
+    };
+  }
+
   // Simulates BAC minute by minute. Peak and time-to-zero are tracked inside
   // the minute loop at full resolution; `samples` (every SAMPLE_STEP_MINUTES)
   // exist only to draw the chart.
@@ -1721,11 +1771,27 @@
     // The three curves differ only in which end of each range they take, and
     // they are consistent about it: the upper curve is the least body water, the
     // slowest clearance and the food that helped least, all at once.
-    const curveFor = (which, food) => simulateCurve(
-      drinks, bodyWeightGrams, r[which], VMAX_PER_HOUR[which], timelineStart, timelineEnd, lastFinish, food);
-    const upper = curveFor('upper', foodUpper);
-    const central = curveFor('central', foodCentral);
-    const lower = curveFor('lower', foodLower);
+    // The band combines the distribution volume and the elimination rate in
+    // quadrature, around a baseline that already carries this edge's food
+    // assumption.
+    //
+    // Food is deliberately NOT one of the quadrature terms. r and Vmax are
+    // population distributions — real variation, measured, that averaging is
+    // the right way to combine. The food spread is not: it is how little the
+    // model is willing to believe an unverifiable self-report. Treating that as
+    // a sampling distribution would let someone lower their own worst case by
+    // saying they ate, which is the one thing this input must never do. So it
+    // stays at the edge, and the worst case still assumes the meal barely
+    // helped.
+    const run = (rv, vv, fv) => simulateCurve(
+      drinks, bodyWeightGrams, rv, vv, timelineStart, timelineEnd, lastFinish, fv);
+    const edgeFor = (food, direction, rEdge, vEdge) => combineBand(
+      run(r.central, VMAX_PER_HOUR.central, food),
+      [run(rEdge, VMAX_PER_HOUR.central, food), run(r.central, vEdge, food)],
+      direction);
+    const central = run(r.central, VMAX_PER_HOUR.central, foodCentral);
+    const upper = edgeFor(foodUpper, 1, r.upper, VMAX_PER_HOUR.upper);
+    const lower = edgeFor(foodLower, -1, r.lower, VMAX_PER_HOUR.lower);
 
     const peakCentral = central.peak;
     const peakLowBound = lower.peak;
