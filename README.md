@@ -59,7 +59,7 @@ the extra mass is treated as pure fat carrying no water, so the volume plateaus:
 and never starts rising. Tape measurements never had the problem, since the circumference equations do not use
 weight at all.
 
-The band around `r` widens as the information thins: ±7% from tape measurements, ±12% from a stated height, ±13% when
+The band around `r` widens as the information thins: **±8–11% from tape measurements** (derived, see below), ±12% from a stated height, ±13% when
 the height is assumed (US adult height SD is about 7.4 cm, worth roughly 5% of `r` through the per-cm term, added in
 quadrature). The ±12% is inherited from the original per-sex band and is the one figure here still unsourced —
 Seidl's published residual error is not in any copy of the paper obtained so far, so it was left alone rather than
@@ -77,9 +77,26 @@ r = (0.724 / 0.80) × (1 − %fat/100)
 ```
 
 Fat-free mass is 72.4% water and blood is 80% water ([Forrest's assumptions](https://www.researchgate.net/publication/12116664_Simplified_estimation_of_Widmark_r_values_by_the_method_of_Forrest)),
-so the whole chain reduces to one constant times the lean fraction. The tape method carries roughly ±5 points of
-body fat against a reference method, which is why measurements narrow the `r` band to ±7% rather than the ±12% a
-height alone earns — narrower, but still far short of a measured BAC.
+so the whole chain reduces to one constant times the lean fraction.
+
+**The measured band is derived rather than chosen.** Hodgdon & Beckett report a standard error of estimate for their
+own circumference equations of about 3.5 points of body fat for men and 3.6 for women, against underwater weighing.
+Since `r = 0.905 × (1 − bodyfat)`, that error carries straight across:
+
+```
+band = 1.96 × 0.905 × SEE / r
+```
+
+Because the error is a fixed number of *fat points*, the band it implies **widens as body fat rises** — about ±8% on
+a lean build, ±9% at 23% fat, ±11% at 38%, where it is barely better than the ±12% a stated height alone earns. The
+flat ±7% that used to sit here had no source and flattered exactly the heavier builds this input exists to serve.
+Clamped to 5–20% so an extreme body fat cannot produce an absurd range, and the on-page note says which way the
+comparison actually went rather than assuming measurements always win.
+
+The SEE figures come from secondary sources citing Hodgdon & Beckett, not the primary paper — better grounded than a
+bare constant, but not airtight. Note also that the Army's circumference standard is **not** an independent check:
+it reads the same abdomen and uses weight the app already has, so combining the two would cancel none of the tape's
+measurement error.
 
 ### Food
 Food is modelled as a cut in how much ethanol reaches the blood, **not** as a delay. The common intuition that a meal

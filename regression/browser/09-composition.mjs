@@ -51,6 +51,38 @@ ok('CO.3 r comes from the lean fraction, not from height and weight',
   near(await shownPeak(), Number((await peakFor(200, rFromFat(mFat), 1)).toFixed(3)), 1e-9),
   `r=${rFromFat(mFat).toFixed(4)} (Seidl would give ${(await A.ev(`widmarkRFromBody('male', 200, 177.8)`)).toFixed(4)})`);
 
+// The measured band is derived, not a constant. Hodgdon & Beckett's own
+// standard error for these equations is 3.5 points of body fat for men and 3.6
+// for women, and r = 0.905 x (1 - bodyfat), so that error carries across to r:
+//   band = 1.96 x 0.905 x SEE / r
+// Written out here independently of the page's copy. Because the error is a
+// fixed number of FAT points, the band it implies widens as body fat rises -
+// it is not the flat figure it used to be.
+const K = 0.724 / 0.80;
+const derivedBand = (see, r) => Math.min(0.20, Math.max(0.05, 1.96 * K * see / r));
+const bandFromPods = async () => {
+  const b = await bounds();
+  const c = await shownPeak();
+  return { lo: b.lo, hi: b.hi, c };
+};
+await setBody({ neck: 16, waist: 38 });
+const fatHere = navyMale(38, 16, 70), rHere = rFromFat(fatHere);
+const expectBand = derivedBand(0.035, rHere);
+ok('CO.4a the measured band comes from the equation\u2019s own standard error',
+  near(await A.ev(`resolveDistributionVolume('male', 200).band`), expectBand, 1e-9),
+  `page ${(await A.ev(`resolveDistributionVolume('male', 200).band`) * 100).toFixed(2)}% vs ${(expectBand * 100).toFixed(2)}% at ${fatHere.toFixed(1)}% fat`);
+
+// A fixed error in fat points costs more of r on a heavier build, so the band
+// must widen with body fat rather than staying put.
+await setBody({ neck: 16, waist: 34 });
+const leanBand = await A.ev(`resolveDistributionVolume('male', 200).band`);
+await setBody({ neck: 16, waist: 46 });
+const heavyBand = await A.ev(`resolveDistributionVolume('male', 200).band`);
+ok('CO.4b and it widens as body fat rises, instead of being one flat figure',
+  heavyBand > leanBand + 0.005,
+  `lean +/-${(leanBand * 100).toFixed(1)}%  heavy +/-${(heavyBand * 100).toFixed(1)}%`);
+await setBody({ neck: 16, waist: 38 });
+
 // The whole point: measurements narrow the band that a height alone leaves.
 // The pod rounds to three decimals, and one beer is too small a dose for the
 // two bands to print differently, so this check uses a heavier one and puts it
@@ -151,6 +183,36 @@ ok('CO.15d the drink rows are renumbered as they move',
   await A.ev(`document.querySelector('[data-drink-index="1"] .drink-start').value`));
 await A.ev(`removeDrinkRow(document.querySelector('[data-drink-index="1"]').id.split('_')[1])`);
 await A.setValue('[data-meal-index="0"] .meal-time', '19:00');
+
+// The food mark takes width from a row that was already tight. On the
+// narrowest phone this has to work on, with the widest realistic volume, no
+// field in that row may clip: measured against what each one's own content
+// needs, not eyeballed. Two separate overflows have shipped from this row.
+await A.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 1400, deviceScaleFactor: 1, mobile: true });
+await A.setValue('.drink-row .drink-vol', '1.5');
+const fits = await A.ev(`(() => {
+  const slot = document.querySelector('.drink-row .drink-meta-slot');
+  if (!slot) return { ok: false, why: 'no slot' };
+  const probe = document.createElement('span');
+  document.body.appendChild(probe);
+  const need = pill => {
+    const cs = getComputedStyle(pill), lbl = pill.querySelector('span:last-child'), inp = pill.querySelector('input');
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:' + getComputedStyle(inp).font;
+    probe.textContent = inp.value || '08:30 PM';
+    return Math.ceil(parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2 * parseFloat(cs.borderLeftWidth)
+      + probe.getBoundingClientRect().width + 4 + lbl.getBoundingClientRect().width);
+  };
+  const right = Math.round(slot.getBoundingClientRect().right);
+  const tight = [...slot.children].filter(k => k.querySelector('input')).map(k => ({
+    w: Math.round(k.getBoundingClientRect().width), need: need(k),
+    over: Math.round(k.getBoundingClientRect().right) > right + 1 }));
+  probe.remove();
+  return { ok: tight.every(t => t.w >= t.need && !t.over), tight };
+})()`);
+ok('CO.17f at 360px the food mark does not squeeze any field in the row past its content',
+  fits.ok === true, JSON.stringify(fits.tight));
+await A.setValue('.drink-row .drink-vol', '16');
+await A.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1100, deviceScaleFactor: 1, mobile: false });
 
 // Eating and drinking in the same minute must still credit the drink. A real
 // clock has seconds and the frozen one does not, so the meal's instant is

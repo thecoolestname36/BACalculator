@@ -74,16 +74,14 @@
             <div class="relative">
               <div class="flex items-center gap-1.5 mb-1">
                 <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider" for="heightFt">Height <span class="text-slate-500 normal-case tracking-normal">(optional)</span></label>
-                <span class="info-note relative inline-flex items-center">
-                  <button type="button" data-info-target="heightEffect" onclick="toggleInfoNote(this)" aria-expanded="false" aria-label="What your height changes" class="w-4 h-4 shrink-0 rounded-full border border-slate-500 text-slate-300 hover:border-slate-300 hover:text-white text-[9px] font-bold leading-none flex items-center justify-center transition">i</button>
-                </span>
               </div>
-              <div class="flex gap-2">
-                <div class="flex-1 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+              <div class="flex items-center gap-2">
+                <span class="info-note shrink-0 flex items-center"><button type="button" data-info-target="heightEffect" onclick="toggleInfoNote(this)" aria-expanded="false" aria-label="What your height changes" class="w-5 h-5 shrink-0 rounded-full border border-slate-500 text-slate-300 hover:border-slate-300 hover:text-white text-[10px] font-bold leading-none flex items-center justify-center transition">i</button></span>
+                <div class="flex-1 min-w-0 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
                   <input type="number" id="heightFt" step="1" min="3" max="8" placeholder="—" aria-label="Height, feet" class="bg-transparent text-xs text-white w-full focus:outline-none">
                   <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">ft</span>
                 </div>
-                <div class="flex-1 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                <div class="flex-1 min-w-0 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
                   <input type="number" id="heightIn" step="1" min="0" max="11" placeholder="—" aria-label="Height, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
                   <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">in</span>
                 </div>
@@ -93,24 +91,20 @@
             <!-- Tape measurements: optional, and they narrow the band when given -->
             <div class="relative pt-2.5 border-t border-slate-800">
               <div class="flex items-center justify-between gap-2 mb-1.5">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider truncate" for="measureNeck">Measurements <span class="text-slate-500 normal-case tracking-normal">(optional, inches)</span></label>
-                  <span class="info-note relative inline-flex items-center">
-                    <button type="button" data-info-target="compositionEffect" onclick="toggleInfoNote(this)" aria-expanded="false" aria-label="What these measurements change" class="w-4 h-4 shrink-0 rounded-full border border-slate-500 text-slate-300 hover:border-slate-300 hover:text-white text-[9px] font-bold leading-none flex items-center justify-center transition">i</button>
-                  </span>
-                </div>
+                <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider truncate" for="measureNeck">Measurements <span class="text-slate-500 normal-case tracking-normal">(optional, inches)</span></label>
                 <span id="bodyFatReadout" class="text-[10px] font-semibold text-slate-400 shrink-0"></span>
               </div>
-              <div class="grid grid-cols-3 gap-2">
-                <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+              <div class="flex items-center gap-2">
+                <span class="info-note shrink-0 flex items-center"><button type="button" data-info-target="compositionEffect" onclick="toggleInfoNote(this)" aria-expanded="false" aria-label="What these measurements change" class="w-5 h-5 shrink-0 rounded-full border border-slate-500 text-slate-300 hover:border-slate-300 hover:text-white text-[10px] font-bold leading-none flex items-center justify-center transition">i</button></span>
+                <div class="flex-1 min-w-0 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
                   <input type="number" id="measureNeck" step="0.25" min="8" max="30" placeholder="—" aria-label="Neck circumference, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
                   <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">neck</span>
                 </div>
-                <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                <div class="flex-1 min-w-0 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
                   <input type="number" id="measureWaist" step="0.25" min="18" max="80" placeholder="—" aria-label="Waist circumference, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
                   <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">waist</span>
                 </div>
-                <div id="measureHipWrap" class="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                <div id="measureHipWrap" class="flex-1 min-w-0 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
                   <input type="number" id="measureHip" step="0.25" min="22" max="90" placeholder="—" aria-label="Hip circumference, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
                   <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">hip</span>
                 </div>
@@ -708,7 +702,27 @@
   //   average      the above, plus the cost of assuming a height. US adult
   //                height SD is about 7.4 cm, worth 0.0343 of r through Seidl's
   //                per-cm term, so roughly 5% on top of the 12%, in quadrature.
-  const R_BAND_FRACTION = { composition: 0.07, height: 0.12, average: 0.13 };
+  const R_BAND_FRACTION = { height: 0.12, average: 0.13 };
+
+  // Measurements do not get a flat band. Hodgdon & Beckett report a standard
+  // error of estimate for their own circumference equations of 3.5 points of
+  // body fat for men and 3.6 for women, against underwater weighing — and
+  // since r = 0.905 x (1 - bodyfat), that error carries straight across to r.
+  //
+  // It is an absolute error on the fat fraction, so the band it implies WIDENS
+  // as body fat rises: a lean build lands near +/-8%, a heavy one near +/-11%,
+  // barely better than the +/-12% a stated height alone gets. The flat +/-7%
+  // that used to sit here had no source and flattered exactly the heavier
+  // builds this input exists to serve. Clamped either side so an extreme body
+  // fat cannot produce an absurd range.
+  const BODY_FAT_SEE = { male: 0.035, female: 0.036 };
+  const R_BAND_LIMITS = { min: 0.05, max: 0.20 };
+
+  function compositionBand(sex, rCentral) {
+    const see = BODY_FAT_SEE[sex] ?? BODY_FAT_SEE.male;
+    const fraction = (1.96 * R_PER_LEAN_FRACTION * see) / rCentral;
+    return Math.min(R_BAND_LIMITS.max, Math.max(R_BAND_LIMITS.min, fraction));
+  }
 
   /**
    * r from Seidl's regression, bounded so the volume it implies cannot shrink.
@@ -817,18 +831,20 @@
     const heightCm = getHeightCm();
     const bodyFatPercent = getBodyFatPercent();
 
-    let source, central;
+    let source, central, band;
     if (bodyFatPercent !== null) {
       source = 'composition';
       central = widmarkRFromComposition(bodyFatPercent);
+      band = compositionBand(sex, central);
     } else if (heightCm !== null) {
       source = 'height';
       central = widmarkRFromBody(sex, weightLb, heightCm);
+      band = R_BAND_FRACTION.height;
     } else {
       source = 'average';
       central = assumed;
+      band = R_BAND_FRACTION.average;
     }
-    const band = R_BAND_FRACTION[source];
     return {
       source, central, assumed, band, heightCm, bodyFatPercent,
       upper: central * (1 - band),   // least body water: the highest curve
@@ -989,16 +1005,16 @@
             </div>
           </div>
 
-          <div class="drink-meta-slot flex items-center gap-1.5">
-            <div class="basis-1/4 min-w-0 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
+          <div class="drink-meta-slot flex items-center gap-1">
+            <div class="basis-0 grow min-w-[52px] relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
               <input type="number" value="${Number(defaultVolume)}" step="0.5" min="0.1" aria-label="Drink volume in ounces" class="drink-vol bg-transparent text-xs font-semibold text-white text-left focus:outline-none w-full" oninput="updateCalculations();">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">OZ</span>
             </div>
-            <div class="basis-1/4 min-w-0 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
+            <div class="basis-0 grow min-w-[48px] relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
               <input type="number" value="${Number(defaultAbv)}" step="0.1" min="0.1" max="100" aria-label="Drink alcohol by volume percent" class="drink-abv bg-transparent text-xs font-semibold text-white text-left focus:outline-none w-full" oninput="updateCalculations();">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">%</span>
             </div>
-            <div class="flex-1 min-w-0 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
+            <div class="basis-0 grow-[1.6] min-w-[78px] relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
               <input type="time" value="${defaultFinish}" aria-label="Drink finish time" class="drink-finish bg-transparent text-xs font-semibold text-slate-200 focus:outline-none w-full text-left" oninput="handleDrinkFinishChange(${id});">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">End</span>
             </div>
@@ -1788,7 +1804,7 @@
     // Every figure below is read off the resolver, including the comparison
     // value, so the prose cannot drift away from what is being simulated.
     const pct = value => `${(value * 100).toFixed(0)}%`;
-    const band = source => `±${Math.round(R_BAND_FRACTION[source] * 100)}%`;
+    const band = fraction => `±${Math.round(fraction * 100)}%`;
 
     const height = document.getElementById('heightEffect');
     if (height) {
@@ -1805,7 +1821,13 @@
     const composition = document.getElementById('compositionEffect');
     if (!composition) return;
     if (r.source === 'composition') {
-      composition.textContent = `Measured build: alcohol spreads into ${pct(r.central)} of your body mass, and the range is narrower than a height alone can justify (${band('composition')} rather than ${band('height')}).`;
+      // The measured band is not always the narrower one: the tape's error is a
+      // fixed number of body-fat points, so it costs more of r on a heavy build
+      // than a lean one, and past roughly 40% fat it overtakes what a height
+      // alone gets. Say which way it actually went rather than assuming.
+      composition.textContent = r.band < R_BAND_FRACTION.height
+        ? `Measured build: alcohol spreads into ${pct(r.central)} of your body mass, and the range is narrower than a height alone can justify (${band(r.band)} rather than ${band(R_BAND_FRACTION.height)}).`
+        : `Measured build: alcohol spreads into ${pct(r.central)} of your body mass. The range is ${band(r.band)} \u2014 no narrower than a height alone gives, because the tape's error is a fixed number of body-fat points and costs more of the estimate on a heavier build.`;
     } else if (r.heightCm === null) {
       composition.textContent = 'Add a height first, then neck and waist, and the model works out your body fat instead of inferring it from your build.';
     } else {

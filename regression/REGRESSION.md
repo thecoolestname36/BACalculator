@@ -222,7 +222,9 @@ linearly to nothing over 180 minutes. The script writes both models out independ
 |---|---|
 | CO.1–CO.2 | The page's body fat matches the DoD equation, and the panel reports it |
 | CO.3 | `r` comes from the lean fraction, not from the height regression |
+| CO.4a–CO.4b | The measured band is derived from the equation's own standard error, and widens as body fat rises |
 | CO.4 | Measurements narrow the band that a height alone leaves |
+| CO.17f | At 360px the food mark does not squeeze any field in the drink row past its own content width |
 | CO.5 | Same height and weight, different composition, different peak — the reason the feature exists |
 | CO.6–CO.8 | Women use the equation with the hip term; the hip field shows only for them |
 | CO.9–CO.12 | A missing hip, a waist at or under the neck, or no height falls back rather than guessing |
@@ -247,6 +249,15 @@ linearly to nothing over 180 minutes. The script writes both models out independ
 CO.23 allows the peak to move by a few minutes rather than none at all. Elimination is Michaelis–Menten, so a smaller
 dose sits lower on the rate curve and turns over slightly sooner; what the check pins is that the shift is nothing
 like the half-hour-plus a gastric-emptying delay would produce, because the absorption kernel is untouched.
+
+CO.4a is the one with a source behind it. The measured band is not a chosen constant: Hodgdon & Beckett's own
+standard error for these equations — 3.5 points of body fat for men, 3.6 for women — carries across to `r` as
+`1.96 × 0.905 × SEE / r`. Because the error is a fixed number of fat points it costs more of `r` on a heavier build,
+so CO.4b pins that the band widens with body fat instead of staying flat.
+
+CO.17f exists because this row has shipped two overflows: a popover anchored to a button ran off the left of a
+phone, and the food mark squeezed the finish time off the right. It measures each field against the width its own
+content needs at 360px rather than checking that something looks fine.
 
 CO.17c and CO.17e are the point of the food note being a tap target rather than a line of text: a row has to be the
 same height whether or not food reached it, or the list jumps about as meals move. Both measure it (96px either way).
