@@ -936,11 +936,9 @@
       <div class="grid grid-cols-12 gap-2 items-center">
         <div class="col-span-10 space-y-1.5">
           <div class="grid grid-cols-12 gap-1.5">
-            <div class="drink-name-slot col-span-6 flex items-center gap-1.5 min-w-0">
-              <div class="flex-1 min-w-0 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
-                <input type="text" value="${escapeHtml(defaultPresetName)}" aria-label="Drink name" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
-                <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Name</span>
-              </div>
+            <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
+              <input type="text" value="${escapeHtml(defaultPresetName)}" aria-label="Drink name" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
+              <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Name</span>
             </div>
             <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
               <input type="time" value="${defaultStart}" aria-label="Drink start time" class="drink-start bg-transparent text-xs font-semibold text-blue-400 focus:outline-none w-full text-left" oninput="handleDrinkStartChange(${id});">
@@ -948,16 +946,16 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-12 gap-1.5">
-            <div class="col-span-3 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
+          <div class="drink-meta-slot flex items-center gap-1.5">
+            <div class="basis-1/4 min-w-0 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
               <input type="number" value="${Number(defaultVolume)}" step="0.5" min="0.1" aria-label="Drink volume in ounces" class="drink-vol bg-transparent text-xs font-semibold text-white text-left focus:outline-none w-full" oninput="updateCalculations();">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">OZ</span>
             </div>
-            <div class="col-span-3 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
+            <div class="basis-1/4 min-w-0 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
               <input type="number" value="${Number(defaultAbv)}" step="0.1" min="0.1" max="100" aria-label="Drink alcohol by volume percent" class="drink-abv bg-transparent text-xs font-semibold text-white text-left focus:outline-none w-full" oninput="updateCalculations();">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">%</span>
             </div>
-            <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
+            <div class="flex-1 min-w-0 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
               <input type="time" value="${defaultFinish}" aria-label="Drink finish time" class="drink-finish bg-transparent text-xs font-semibold text-slate-200 focus:outline-none w-full text-left" oninput="handleDrinkFinishChange(${id});">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">End</span>
             </div>
@@ -1765,9 +1763,11 @@
   // Says what the logged meals did, and marks each credited drink with how much
   // and from which meal. The note used to sit under the drink's fields, which
   // made the row taller whenever food applied and made the list jump about as
-  // meals moved. It is a tap target beside the name field now — the field
-  // gives up the width rather than the row gaining height — so a row is the
-  // same height whether or not food reached it.
+  // meals moved. It is an outlined info mark on the second line now, ahead of
+  // the volume, with the finish field giving up the width for it rather than
+  // the row gaining height — so a row is the same height whether or not food
+  // reached it. Outlined rather than filled: it opens a note, it is not an
+  // action on the drink like the clone and delete buttons beside it.
   function renderFoodPanel(meals, drinks, bandIndex) {
     const panel = document.getElementById('foodEffect');
     for (const node of document.querySelectorAll('.drink-food-note, .drink-food-popover')) node.remove();
@@ -1783,7 +1783,7 @@
       const { factor, meal } = strongestFoodEffect(meals, drink, bandIndex);
       if (!(factor < 1) || !meal) continue;
       credited++;
-      const slot = document.querySelector(`[data-drink-index="${drink.rowIndex}"] .drink-name-slot`);
+      const slot = document.querySelector(`[data-drink-index="${drink.rowIndex}"] .drink-meta-slot`);
       if (!slot) continue;
       const gap = formatGapShort(drink.startMinutes - meal.startMinutes);
       const name = (meal.label || 'food').trim() || 'food';
@@ -1792,7 +1792,7 @@
       note.innerHTML = `
         <button type="button" onclick="toggleDrinkFoodNote(this)" aria-expanded="false"
           aria-label="Why this drink is credited for food"
-          class="w-7 h-7 rounded-lg bg-blue-500/30 hover:bg-blue-500/45 text-blue-200 text-[11px] font-black leading-none flex items-center justify-center transition">i</button>`;
+          class="w-5 h-5 rounded-full border border-blue-400/60 text-blue-300 hover:border-blue-300 hover:text-blue-100 text-[10px] font-bold leading-none flex items-center justify-center transition">i</button>`;
       slot.insertBefore(note, slot.firstChild);
 
       // Inside its own card, over its own second field row. Anchored to the
