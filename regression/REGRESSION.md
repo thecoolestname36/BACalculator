@@ -97,13 +97,14 @@ count.
 | PS.3–PS.5 | A live edit renames the button, is saved, and survives a reload |
 | PS.6 | localStorage `"null"` falls back to the defaults |
 | PS.7 | Invalid saved entries are dropped, valid ones kept |
-| PS.7b | A saved set with no food preset gains the default one |
+| PS.7b | A saved set is used as-is, with no food preset added to it |
 | PS.8–PS.10 | A drink preset can be redefined as food with a size; the editor swaps the fields and the button shows the size |
 | PS.11–PS.12 | Add now logs food when a food preset is selected, and a drink when a drink one is |
 | PS.13 | No page errors |
 
-PS.7b is the migration check. Food became a preset after the first releases, so a saved set of four drinks would
-never show it; the default food preset is added to any stored set that has none.
+PS.7b records a deliberate choice: before v1.0 nothing migrates stored state forward. A preset set saved before food
+existed keeps four drinks and shows no food preset — clearing site data, or switching a preset's type to Food, is the
+way back. Revisit this at v1.0, when stored data starts having to survive releases.
 
 ## 05-chart (`browser/05-chart.mjs`, needs the internet: Chart.js is a CDN script)
 

@@ -35,11 +35,11 @@ ok('PS.6 localStorage "null" falls back to the defaults', await buttons() === 'C
 
 await A.close();
 A = await open({ init: `localStorage.setItem('bac_simulator_presets', JSON.stringify({ good: { label: 'Good', volume: 10, abv: 5 }, bad: { label: '', volume: -2, abv: 400 } }))` });
-// The food preset is added to a saved set that has none: it arrived after the
-// first release, so without this anyone who had used the app would never see it.
-ok('PS.7 invalid preset entries are dropped, valid ones kept', await buttons() === 'Good,Food', await buttons());
-ok('PS.7b a saved set with no food preset gains the default one',
-  (await A.ev(`JSON.parse(localStorage.getItem('bac_simulator_presets')).food`))?.kind === 'food',
+ok('PS.7 invalid preset entries are dropped, valid ones kept', await buttons() === 'Good', await buttons());
+// Stored presets are taken as they are: before v1.0 nothing migrates saved
+// state forward, so a set saved without food keeps none.
+ok('PS.7b a saved set is used as-is, with no food preset added to it',
+  (await A.ev(`JSON.parse(localStorage.getItem('bac_simulator_presets')).food`)) === undefined,
   await A.ev(`localStorage.getItem('bac_simulator_presets')`));
 
 // A preset can be switched to food, and then the same Add now button logs food.

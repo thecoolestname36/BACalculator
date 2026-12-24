@@ -479,13 +479,9 @@
     } catch (e) {
       loaded = null;
     }
+    // Saved data is taken as it is: before v1.0 nothing here migrates stored
+    // state forward, so a set saved without a food preset simply has none.
     presets = loaded || JSON.parse(JSON.stringify(DEFAULT_PRESETS));
-    // Anyone who used the app before food was a preset has four saved drinks and
-    // would never see it. Give them the default one rather than hide the feature.
-    if (!Object.values(presets).some(isFoodPreset)) {
-      presets.food = { ...DEFAULT_PRESETS.food };
-      savePresetsToStorage();
-    }
     if (!presets[selectedPresetKey]) {
       selectedPresetKey = Object.keys(presets)[0] || 'craft_beer';
     }

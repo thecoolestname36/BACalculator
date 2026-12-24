@@ -166,6 +166,10 @@ scripts/release.sh
 Deploying needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in your shell, never in the repo. `--build-only`
 stops before the upload, `--branch preview` deploys a preview, and `--help` lists the rest.
 
+**Before v1.0 nothing migrates stored state forward.** Presets, the drink list and the body profile live in
+localStorage and are read as they were saved; a release that changes their shape simply reads the old data as far as
+it validates and ignores the rest. Clearing site data is the supported way out. This stops at v1.0.
+
 Run the [regression suite](regression/REGRESSION.md) before releasing.
 
 ---
