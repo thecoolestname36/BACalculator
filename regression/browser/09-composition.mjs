@@ -159,7 +159,41 @@ const gap60 = factorAt(60, 'meal', 1);
 ok('CO.16 the drink is credited by the gap since the meal, not in full',
   near(await shownPeak(), Number((await peakFor(200, rFromFat(mFat), gap60)).toFixed(3)), 1e-9),
   `x${gap60.toFixed(4)} at a 60 min gap (x0.82 would be the full-meal value)`);
-ok('CO.17 and the drink row shows its own factor', /After food/.test(await A.ev(`document.querySelector('.drink-row').textContent`)));
+// The figure is a tap target, not a line of text under the fields: the whole
+// point is that a row is the same height whether or not food reached it.
+const noteState = () => A.ev(`(() => {
+  const n = document.querySelector('.drink-row .drink-food-note');
+  const pop = document.querySelector('.drink-row .drink-food-popover');
+  if (!n || !pop) return { present: false };
+  const r = pop.getBoundingClientRect();
+  return { present: true, open: !pop.classList.contains('hidden'),
+    expanded: n.querySelector('button').getAttribute('aria-expanded'),
+    onScreen: r.left >= 0 && r.right <= window.innerWidth,
+    text: pop.textContent.replace(/\\s+/g, ' ').trim() };
+})()`);
+const rowHeight = () => A.ev(`Math.round(document.querySelector('.drink-row').getBoundingClientRect().height)`);
+ok('CO.17 the drink carries a food note, shut until asked',
+  (await noteState()).present === true && (await noteState()).open === false && (await noteState()).expanded === 'false',
+  JSON.stringify(await noteState()));
+
+const creditedHeight = await rowHeight();
+await A.ev(`document.querySelector('.drink-row .drink-food-note button').click()`);
+const opened = await noteState();
+ok('CO.17b tapping it opens the figure, naming the meal and the gap, fully on screen',
+  opened.open === true && opened.expanded === 'true' && opened.onScreen === true
+  && /less alcohol/.test(opened.text) && /before it/.test(opened.text),
+  `onScreen=${opened.onScreen} ${opened.text}`);
+ok('CO.17c opening it does not change the row height', await rowHeight() === creditedHeight, `${creditedHeight}px`);
+await A.ev(`document.body.click()`);
+ok('CO.17d a tap elsewhere puts it away', (await noteState()).open === false);
+
+// The height must also match a row that food never reached.
+await setMeal('17:00', 'meal');            // out of the window, so no note at all
+const plainHeight = await rowHeight();
+await setMeal('19:00', 'meal');
+ok('CO.17e a credited row is the same height as an uncredited one',
+  creditedHeight === plainHeight && creditedHeight === await rowHeight(),
+  `credited ${creditedHeight}px vs plain ${plainHeight}px`);
 
 // The same meal further back does less; past the window it does nothing.
 await setMeal('18:30', 'meal');
@@ -170,7 +204,7 @@ ok('CO.18 the credit fades with the gap and is gone by the window',
   peak90 > noFoodPeak * 0.5 && peak180 === noFoodPeak,
   `${peak90}% at a 90min gap, ${peak180}% at 180min, ${noFoodPeak}% with no meal`);
 ok('CO.19 a worn-off meal leaves the drink row unmarked and says so',
-  !/After food/.test(await A.ev(`document.querySelector('.drink-row').textContent`))
+  (await A.ev(`document.querySelectorAll('.drink-food-note').length`)) === 0
   && /worn off/.test(await A.ev(`document.getElementById('foodEffect').textContent`)),
   await A.ev(`document.getElementById('foodEffect').textContent`));
 

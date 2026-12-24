@@ -221,7 +221,9 @@ linearly to nothing over 180 minutes. The script writes both models out independ
 | CO.14 | The page's decay window and factors are the ones this script assumes |
 | CO.15 | Food is a preset: selecting it makes Add now log food, at the clock |
 | CO.15b–CO.15d | The meal sorts into the one list by time, moves when retimed, and the drink rows renumber |
-| CO.16–CO.17 | A drink is credited by the gap since the meal, not in full, and its row shows its own factor |
+| CO.16 | A drink is credited by the gap since the meal, not in full |
+| CO.17–CO.17b | The drink carries a food note, shut until tapped, then naming the meal and gap, fully on screen |
+| CO.17c–CO.17e | Opening it does not change the row height, a tap elsewhere shuts it, and a credited row is the same height as an uncredited one |
 | CO.18–CO.19 | The credit fades with the gap and is gone by the window; a worn-off meal marks nothing and says so |
 | CO.20 | A meal eaten after a drink does not credit it |
 | CO.21 | A later snack does not cancel the residue of an earlier meal |
@@ -236,6 +238,9 @@ linearly to nothing over 180 minutes. The script writes both models out independ
 CO.23 allows the peak to move by a few minutes rather than none at all. Elimination is Michaelis–Menten, so a smaller
 dose sits lower on the rate curve and turns over slightly sooner; what the check pins is that the shift is nothing
 like the half-hour-plus a gastric-emptying delay would produce, because the absorption kernel is untouched.
+
+CO.17c and CO.17e are the point of the food note being a tap target rather than a line of text: a row has to be the
+same height whether or not food reached it, or the list jumps about as meals move. Both measure it (96px either way).
 
 Because the app now remembers both the drink list and the presets, `open()` starts each tab from empty localStorage by
 default, so one script's leftovers cannot reappear in the next. Pass `fresh: false` where the point of the check is

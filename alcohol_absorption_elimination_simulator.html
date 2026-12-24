@@ -340,6 +340,11 @@
     meal:  { label: 'A full meal', factors: [0.97, 0.82, 0.67] }
   };
   const DEFAULT_FOOD_SIZE = 'meal';
+  // Food's surface, opaque on purpose. It used to be amber-950 at 30%, which
+  // renders as whatever sits behind it — and the preset row and the entry list
+  // sit on different panels, so the same declaration came out #1f181e in one
+  // place and #282228 in the other. This is that colour resolved once.
+  const FOOD_SURFACE = 'bg-[#1f181e]';
 
   // A meal is logged at a time, and its benefit fades as the stomach empties, so
   // each drink is credited by how long after the meal it was poured rather than
@@ -364,6 +369,16 @@
     const atFull = entry.factors[bandIndex];
     const remaining = 1 - minutesAfterMeal / FOOD_EFFECT_MINUTES;
     return 1 - (1 - atFull) * remaining;
+  }
+
+  /** The meal actually crediting this drink, and by how much. */
+  function strongestFoodEffect(meals, drink, bandIndex) {
+    let best = { factor: 1, meal: null };
+    for (const meal of meals) {
+      const factor = foodFactorAt(drink.startMinutes - meal.startMinutes, meal.size, bandIndex);
+      if (factor < best.factor) best = { factor, meal };
+    }
+    return best;
   }
 
   /**
@@ -575,7 +590,7 @@
       const tone = food
         ? (isSelected
             ? { box: 'bg-amber-600 font-semibold', label: 'text-black', detail: 'text-amber-950' }
-            : { box: 'bg-amber-950/30 hover:bg-amber-900/40', label: 'text-amber-100', detail: 'text-amber-500' })
+            : { box: `${FOOD_SURFACE} hover:bg-amber-900/40`, label: 'text-amber-100', detail: 'text-amber-500' })
         : (isSelected
             ? { box: 'bg-blue-700 font-semibold', label: 'text-white', detail: 'text-blue-200' }
             : { box: 'bg-slate-900 hover:bg-slate-800/80', label: 'text-slate-100', detail: 'text-slate-400' });
@@ -901,7 +916,7 @@
     card._prevStartIso = baseStartDate.toISOString();
     card._prevFinishIso = finishDate.toISOString();
 
-    card.className = "drink-row bg-slate-900 border border-slate-700/80 rounded-xl p-3 transition shadow-sm";
+    card.className = "drink-row relative bg-slate-900 border border-slate-700/80 rounded-xl p-3 transition shadow-sm";
     
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
@@ -971,7 +986,7 @@
     // A drink row with a different background, and nothing else: same grid, so
     // the time column lines up down the whole list, and the same border, labels
     // and fields, so the amber fill is the one thing saying this is food.
-    card.className = 'meal-row bg-amber-950/30 border border-slate-700/80 rounded-xl p-3 transition shadow-sm';
+    card.className = `meal-row ${FOOD_SURFACE} border border-slate-700/80 rounded-xl p-3 transition shadow-sm`;
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
         <div class="col-span-10 space-y-1.5">
@@ -1715,13 +1730,14 @@
     }
   }
 
-  // Says what the logged meals did, and puts each drink's own factor on its row
-  // — the point of logging a time is that you can see the credit fade.
-  function renderFoodPanel(meals, drinks, factorOf) {
+  // Says what the logged meals did, and marks each credited drink with how much
+  // and from which meal. The note used to sit under the drink's fields, which
+  // made the row taller whenever food applied and made the list jump about as
+  // meals moved. It is a tap target inside the name field now, so a row is the
+  // same height whether or not food reached it.
+  function renderFoodPanel(meals, drinks, bandIndex) {
     const panel = document.getElementById('foodEffect');
-    for (const row of document.querySelectorAll('.drink-row')) {
-      row.querySelector('.drink-food-factor')?.remove();
-    }
+    for (const node of document.querySelectorAll('.drink-food-note, .drink-food-popover')) node.remove();
     if (!panel) return;
     if (!meals.length) {
       panel.classList.add('hidden');
@@ -1729,20 +1745,52 @@
     }
     panel.classList.remove('hidden');
 
-    const credited = drinks.map(d => factorOf(d)).filter(f => f < 1);
-    panel.textContent = credited.length === 0
-      ? 'No drink here is close enough to a meal to be credited for it: food is taken to have worn off after 3 hours.'
-      : `Each drink is credited by how long after a meal it was poured, fading to nothing over 3 hours. The upper curve still assumes the food barely helped, because how much it helps is not something anyone can report.`;
-
+    let credited = 0;
     for (const drink of drinks) {
-      const factor = factorOf(drink);
-      if (!(factor < 1)) continue;
-      const row = document.querySelector(`[data-drink-index="${drink.rowIndex}"]`);
-      if (!row) continue;
-      const tag = document.createElement('div');
-      tag.className = 'drink-food-factor text-[10px] font-semibold text-emerald-400 mt-1.5';
-      tag.textContent = `After food — ${Math.round((1 - factor) * 100)}% less alcohol reaching your blood (×${factor.toFixed(2)})`;
-      row.appendChild(tag);
+      const { factor, meal } = strongestFoodEffect(meals, drink, bandIndex);
+      if (!(factor < 1) || !meal) continue;
+      credited++;
+      const pill = document.querySelector(`[data-drink-index="${drink.rowIndex}"] .drink-name`)?.parentElement;
+      if (!pill) continue;
+      const gap = formatDurationMinutes(drink.startMinutes - meal.startMinutes);
+      const name = (meal.label || 'food').trim() || 'food';
+      const note = document.createElement('span');
+      note.className = 'drink-food-note shrink-0 ml-1 flex items-center';
+      note.innerHTML = `
+        <button type="button" onclick="toggleDrinkFoodNote(this)" aria-expanded="false"
+          aria-label="Why this drink is credited for food"
+          class="w-5 h-5 -m-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 text-[10px] font-black leading-none flex items-center justify-center transition">i</button>`;
+      pill.appendChild(note);
+
+      // Hung off the card, not off the button: anchored to a control sitting
+      // mid-row it ran off the left of a phone screen. Spanning the card it
+      // cannot overflow, and sitting below the card it covers no fields.
+      const popover = document.createElement('div');
+      popover.className = 'drink-food-popover hidden absolute left-2 right-2 top-full mt-1 z-30 rounded-lg border border-amber-800/70 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-amber-100 shadow-xl';
+      popover.innerHTML = `<b class="text-white">${escapeHtml(Math.round((1 - factor) * 100))}% less alcohol</b> reaches your blood from this drink (&times;${factor.toFixed(2)}), because you ate ${escapeHtml(name)} ${escapeHtml(gap)} before it. The credit fades to nothing over 3 hours.`;
+      pill.closest('.drink-row')?.appendChild(popover);
+    }
+
+    panel.textContent = credited === 0
+      ? 'No drink here is close enough to a meal to be credited for it: food is taken to have worn off after 3 hours.'
+      : 'Each drink is credited by how long after a meal it was poured, fading to nothing over 3 hours. Tap a drink\u2019s amber i for its own figure. The upper curve still assumes the food barely helped, because how much it helps is not something anyone can report.';
+  }
+
+  function closeDrinkFoodNotes() {
+    for (const open of document.querySelectorAll('.drink-food-popover:not(.hidden)')) {
+      open.classList.add('hidden');
+      open.closest('.drink-row')?.querySelector('.drink-food-note button')?.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function toggleDrinkFoodNote(btn) {
+    const popover = btn.closest('.drink-row')?.querySelector('.drink-food-popover');
+    if (!popover) return;
+    const wasOpen = !popover.classList.contains('hidden');
+    closeDrinkFoodNotes(); // one at a time
+    if (!wasOpen) {
+      popover.classList.remove('hidden');
+      btn.setAttribute('aria-expanded', 'true');
     }
   }
 
@@ -1781,7 +1829,7 @@
     const foodUpper = bioavailabilityFor(meals, 0);
     const foodCentral = bioavailabilityFor(meals, 1);
     const foodLower = bioavailabilityFor(meals, 2);
-    renderFoodPanel(meals, drinks, foodCentral);
+    renderFoodPanel(meals, drinks, 1); // the central band position
 
     if (hasError || drinks.length === 0 || !weightUsable) {
       document.getElementById('metricStandardDrinks').textContent = '0.0 Std Drinks';
@@ -2108,6 +2156,7 @@
   window.addSelectedPreset = addSelectedPreset;
   window.removeMealRow = removeMealRow;
   window.handleMealTimeChange = handleMealTimeChange;
+  window.toggleDrinkFoodNote = toggleDrinkFoodNote;
 
   window.addEventListener('DOMContentLoaded', () => {
     loadPresets();
@@ -2118,6 +2167,9 @@
       document.getElementById(id).addEventListener('input', onBodyEdit);
     }
     document.getElementById('genderFactor').addEventListener('change', onBodyEdit);
+    // A tap anywhere else, or Escape, puts an open food note away.
+    document.addEventListener('click', e => { if (!e.target.closest('.drink-food-note, .drink-food-popover')) closeDrinkFoodNotes(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrinkFoodNotes(); });
     restoreBodyFromStorage();
     restoreMealsFromStorage();
     restoreDrinksFromStorage();
