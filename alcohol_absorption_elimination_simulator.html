@@ -116,16 +116,6 @@
 
           <h2 class="text-sm font-bold text-white uppercase tracking-wider">Drinks consumed</h2>
 
-          <!-- Stomach contents: scales how much ethanol reaches the blood at all -->
-          <div class="bg-slate-900 border border-slate-700/80 rounded-xl p-3.5 space-y-1.5">
-            <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider" for="foodState">Food before drinking</label>
-            <select id="foodState" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
-              <option value="empty" selected>Empty stomach</option>
-              <option value="snack">A snack</option>
-              <option value="meal">A full meal</option>
-            </select>
-            <p id="foodEffect" class="text-[10px] text-slate-400 leading-snug"></p>
-          </div>
 
           <!-- Drink Preset Card with Integrated Edit Toggle -->
           <div class="bg-slate-900 border border-slate-700/80 rounded-xl overflow-hidden transition">
@@ -157,11 +147,15 @@
           <div class="flex items-center gap-2 pt-1">
             <button id="planDrinkBtn" onclick="addDrinkRow('plan')" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add next</button>
             <button id="addDrinkNowBtn" onclick="addDrinkRow('now')" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add now</button>
-            <button id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden shrink-0 bg-slate-800 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-700 font-semibold text-xs py-3 px-3 rounded-xl transition" title="Clear every drink">Reset</button>
+            <button id="addMealBtn" onclick="addMealRow()" class="shrink-0 bg-amber-950/60 hover:bg-amber-900/50 text-amber-400 border border-amber-700/60 font-semibold text-xs py-3 px-3 rounded-xl transition" title="Log a meal, so drinks after it are credited for it">+ Food</button>
+            <button id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden shrink-0 bg-slate-800 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-700 font-semibold text-xs py-3 px-3 rounded-xl transition" title="Clear every drink and meal">Reset</button>
           </div>
 
-          <!-- Drinks Consumed Section -->
+          <!-- Meals and drinks. A meal is logged at a time; each drink is credited
+               by how long after it the drink was poured. -->
           <div class="space-y-2.5">
+            <div id="mealsListContainer" class="space-y-2.5"></div>
+            <p id="foodEffect" class="hidden text-[10px] text-slate-400 leading-snug"></p>
             <div id="drinksListContainer" class="space-y-2.5"></div>
           </div>
 
@@ -245,7 +239,7 @@
 
         <!-- Chart Description at the bottom -->
         <div class="pt-3 border-t border-slate-700/60">
-          <p class="text-xs text-slate-400">Model output only — not a breathalyzer result or a driving-clearance time. Model limitations: simplified, fixed absorption shape; uniform intake between entered start and finish times; population-average Michaelis–Menten elimination constants rather than your own; &ldquo;below 0.01%&rdquo; stands in for sober, because elimination never reaches true zero; food is a single declared state applied to the whole session, deliberately credited less than trials report; no medications, health conditions, drinking-pattern variability, or individual calibration. Actual impairment and BAC can differ substantially.</p>
+          <p class="text-xs text-slate-400">Model output only — not a breathalyzer result or a driving-clearance time. Model limitations: simplified, fixed absorption shape; uniform intake between entered start and finish times; population-average Michaelis–Menten elimination constants rather than your own; &ldquo;below 0.01%&rdquo; stands in for sober, because elimination never reaches true zero; a logged meal credits each drink by the gap since you ate, fading to nothing over 3 hours &mdash; a shape inferred from gastric emptying rather than measured, and deliberately credited less than trials report; no medications, health conditions, drinking-pattern variability, or individual calibration. Actual impairment and BAC can differ substantially.</p>
         </div>
 
       </section>
@@ -319,23 +313,57 @@
   // through first-pass metabolism in the stomach and liver. So the absorption
   // kernel is left alone and the dose is scaled instead.
   //
-  // Each state gives [worst case, central, best case]. Controlled trials report
+  // Each size gives [worst case, central, best case]. Controlled trials report
   // 33% to over 50% off the peak for a ~700 kcal meal taken immediately before
-  // drinking; nobody selecting "a full meal" here has promised that, so the
+  // drinking; nobody logging "a full meal" here has promised that, so the
   // central estimate sits well under the published figures and the worst case
   // assumes the food did almost nothing. Information can make this model more
   // cautious than its default, never much less.
-  const FOOD_BIOAVAILABILITY = {
-    empty: { label: 'Empty stomach', factors: [1, 1, 1] },
+  const FOOD_SIZES = {
     snack: { label: 'A snack', factors: [1, 0.93, 0.86] },
     meal:  { label: 'A full meal', factors: [0.97, 0.82, 0.67] }
   };
-  const DEFAULT_FOOD_STATE = 'empty';
+  const DEFAULT_FOOD_SIZE = 'meal';
 
-  /** The selected stomach state, defaulting to the one that flatters nobody. */
-  function getFoodState() {
-    const value = document.getElementById('foodState')?.value;
-    return Object.prototype.hasOwnProperty.call(FOOD_BIOAVAILABILITY, value) ? value : DEFAULT_FOOD_STATE;
+  // A meal is logged at a time, and its benefit fades as the stomach empties, so
+  // each drink is credited by how long after the meal it was poured rather than
+  // by one answer covering the whole evening. Nobody is asked the per-drink
+  // question: it is derived from the two times.
+  //
+  // This decay is the one number here with no clean source. Gastric emptying
+  // half-times are published, but "how much of the first-pass benefit survives n
+  // hours" is an inference from them, not a measured quantity. A large meal is
+  // really still emptying at three hours, so a linear fade to nothing by then is
+  // deliberately short — wrong in the cautious direction.
+  const FOOD_EFFECT_MINUTES = 180;
+
+  /**
+   * What fraction of a drink's ethanol reaches the blood, for one meal, at one
+   * position in the band. 1 means the meal did nothing for this drink: it had
+   * not been eaten yet, or it has worn off.
+   */
+  function foodFactorAt(minutesAfterMeal, size, bandIndex) {
+    const entry = FOOD_SIZES[size];
+    if (!entry || !(minutesAfterMeal >= 0) || minutesAfterMeal >= FOOD_EFFECT_MINUTES) return 1;
+    const atFull = entry.factors[bandIndex];
+    const remaining = 1 - minutesAfterMeal / FOOD_EFFECT_MINUTES;
+    return 1 - (1 - atFull) * remaining;
+  }
+
+  /**
+   * The per-drink bioavailability function the engine takes, for one curve.
+   * Several meals do not stack — the strongest one that is still working wins,
+   * so a crisp at 10 pm cannot cancel the residue of dinner at 7.
+   */
+  function bioavailabilityFor(meals, bandIndex) {
+    if (!meals.length) return () => 1;
+    return drink => {
+      let factor = 1;
+      for (const meal of meals) {
+        factor = Math.min(factor, foodFactorAt(drink.startMinutes - meal.startMinutes, meal.size, bandIndex));
+      }
+      return factor;
+    };
   }
 
   // Elimination follows Michaelis-Menten kinetics: rate = Vmax × BAC / (Km + BAC).
@@ -846,6 +874,124 @@
     updateCalculations();
   }
 
+  // --- Meals ----------------------------------------------------------------
+  // A meal is a time and a size. It keeps an absolute instant the way a drink
+  // does, so an evening reopened after midnight keeps its meal where it was.
+  let mealCounter = 0;
+
+  function addMealRow(customData = {}) {
+    // A new meal lands on the hour before the first drink, where most meals
+    // actually are; with no drinks yet, on the frozen clock.
+    let startDate;
+    if (customData.startDate) {
+      startDate = new Date(customData.startDate);
+    } else {
+      const starts = [...document.querySelectorAll('#drinksListContainer > div')]
+        .map(row => row._prevStartIso).filter(Boolean).map(iso => new Date(iso).getTime());
+      startDate = starts.length ? new Date(Math.min(...starts) - 60 * 60000) : getCurTime();
+    }
+    const size = Object.prototype.hasOwnProperty.call(FOOD_SIZES, customData.size) ? customData.size : DEFAULT_FOOD_SIZE;
+    const label = typeof customData.label === 'string' && customData.label ? customData.label : 'Meal';
+
+    mealCounter++;
+    const id = mealCounter;
+    const card = document.createElement('div');
+    card.id = `mealRow_${id}`;
+    card._prevStartIso = startDate.toISOString();
+    card.className = 'bg-amber-950/30 border border-amber-800/50 border-l-2 border-l-amber-600 rounded-xl p-3 transition shadow-sm';
+    card.innerHTML = `
+      <div class="flex items-center gap-2">
+        <span class="text-[9px] font-black tracking-widest text-amber-500 shrink-0">MEAL</span>
+        <input type="text" value="${escapeHtml(label)}" aria-label="Meal name" oninput="updateCalculations()"
+          class="meal-name flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
+        <input type="time" value="${formatTimeHHMM(startDate)}" aria-label="Meal time" onchange="handleMealTimeChange(${id})"
+          class="meal-time shrink-0 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-blue-300">
+        <select aria-label="How much you ate" onchange="updateCalculations()"
+          class="meal-size shrink-0 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
+          ${Object.entries(FOOD_SIZES).map(([key, v]) =>
+            `<option value="${key}"${key === size ? ' selected' : ''}>${escapeHtml(v.label)}</option>`).join('')}
+        </select>
+        <button type="button" onclick="removeMealRow(${id})" aria-label="Remove this meal"
+          class="shrink-0 bg-rose-600/20 hover:bg-rose-600/40 text-rose-400 rounded-lg px-2 py-1.5 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </div>`;
+    document.getElementById('mealsListContainer').appendChild(card);
+    updateCalculations();
+  }
+
+  function handleMealTimeChange(id) {
+    const row = document.getElementById(`mealRow_${id}`);
+    if (!row) return;
+    const value = row.querySelector('.meal-time').value;
+    if (!value) return;
+    // Keep the day, move the time of day: the same rule the drink rows follow.
+    const next = new Date(row._prevStartIso);
+    const parsed = dateFromTimeStr(next, value);
+    next.setHours(parsed.getHours(), parsed.getMinutes(), 0, 0);
+    row._prevStartIso = next.toISOString();
+    updateCalculations();
+  }
+
+  function removeMealRow(id) {
+    document.getElementById(`mealRow_${id}`)?.remove();
+    updateCalculations();
+  }
+
+  /** The logged meals as absolute instants, newest handling left to the caller. */
+  function getMealsRaw() {
+    return [...document.querySelectorAll('#mealsListContainer > div')].flatMap(row => {
+      if (!row._prevStartIso) return [];
+      const size = row.querySelector('.meal-size')?.value;
+      if (!Object.prototype.hasOwnProperty.call(FOOD_SIZES, size)) return [];
+      return [{
+        label: row.querySelector('.meal-name')?.value ?? '',
+        size,
+        startDate: new Date(row._prevStartIso)
+      }];
+    });
+  }
+
+  /** Meals on the drinks' own clock, so the engine can difference the two. */
+  function getMeals(earliestTime) {
+    if (!Number.isFinite(earliestTime)) return [];
+    return getMealsRaw().map(m => ({
+      ...m,
+      startMinutes: Math.round((m.startDate.getTime() - earliestTime) / 60000)
+    }));
+  }
+
+  const MEALS_STORAGE_KEY = 'bac_simulator_meals';
+
+  function saveMealsToStorage() {
+    if (suspendDrinkSave) return;
+    try {
+      const meals = getMealsRaw().map(m => ({ label: m.label, size: m.size, start: m.startDate.toISOString() }));
+      if (meals.length) localStorage.setItem(MEALS_STORAGE_KEY, JSON.stringify(meals));
+      else localStorage.removeItem(MEALS_STORAGE_KEY);
+    } catch (e) {}
+  }
+
+  function restoreMealsFromStorage() {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(MEALS_STORAGE_KEY) ?? 'null');
+    } catch (e) {
+      saved = null;
+    }
+    if (!Array.isArray(saved)) return;
+    const cutoff = getCurTime().getTime() - MAX_SIMULATION_HOURS_AFTER_LAST_FINISH * 3600 * 1000;
+    suspendDrinkSave = true;
+    for (const m of saved) {
+      if (!m || typeof m !== 'object') continue;
+      const start = new Date(m.start);
+      if (isNaN(start.getTime()) || start.getTime() < cutoff) continue;
+      if (!Object.prototype.hasOwnProperty.call(FOOD_SIZES, m.size)) continue;
+      addMealRow({ startDate: start, size: m.size, label: typeof m.label === 'string' ? m.label : undefined });
+    }
+    suspendDrinkSave = false;
+  }
+
   // --- Saved drinks ---------------------------------------------------------
   // The list survives a reload. Absolute times are stored, not times of day: a
   // page reopened after midnight must keep last night's drinks where they were,
@@ -936,7 +1082,6 @@
         const value = readMeasurement(`measure${part}`);
         if (value !== null) body[`measure${part}`] = value;
       }
-      body.foodState = getFoodState();
       localStorage.setItem(BODY_STORAGE_KEY, JSON.stringify(body));
     } catch (e) {}
   }
@@ -979,26 +1124,6 @@
     }
   }
 
-  // What you ate belongs to an evening, not to your body, and it carries no
-  // timestamp of its own. So it is only handed back if that evening is still on
-  // the page: reloading mid-session keeps it, but opening the app the next day
-  // starts from the assumption that flatters nobody rather than quietly lowering
-  // the curve on the strength of last night's dinner.
-  function restoreFoodForLiveSession() {
-    if (document.querySelectorAll('#drinksListContainer > div').length === 0) return;
-    let saved = null;
-    try {
-      saved = JSON.parse(localStorage.getItem(BODY_STORAGE_KEY) ?? 'null');
-    } catch (e) {
-      return;
-    }
-    const food = document.getElementById('foodState');
-    if (!food || !saved || typeof saved !== 'object') return;
-    if (Object.prototype.hasOwnProperty.call(FOOD_BIOAVAILABILITY, saved.foodState)) {
-      food.value = saved.foodState;
-    }
-  }
-
   // Reset arms on the first press and clears on the second, so a stray tap does
   // not throw away an evening's worth of entries. It disarms itself after a few
   // seconds.
@@ -1025,7 +1150,8 @@
     }
     disarmResetButton();
     document.getElementById('drinksListContainer').innerHTML = '';
-    updateCalculations(); // saving an empty list takes the stored drinks away
+    document.getElementById('mealsListContainer').innerHTML = '';
+    updateCalculations(); // saving an empty list takes the stored evening away
   }
 
   function cloneDrinkRow(id) {
@@ -1146,11 +1272,14 @@
   // the minute loop at full resolution; `samples` (every SAMPLE_STEP_MINUTES)
   // exist only to draw the chart.
   function simulateCurve(drinks, bodyWeightGrams, rFactor, vmaxPerHour, timelineStart, timelineEnd, lastFinishMinutes, bioavailability = 1) {
+    // One number for every drink, or a function of the drink: food is per-drink
+    // now, since a meal's benefit depends on how long before the drink it was.
+    const bioOf = typeof bioavailability === 'function' ? bioavailability : () => bioavailability;
     const cohortLists = [];
     const drinkSchedules = drinks.map(d => {
       const duration = d.finishMinutes - d.startMinutes;
       // What reaches the blood, after first-pass metabolism. Defaults to all of it.
-      const grams = d.ethanolGrams * bioavailability;
+      const grams = d.ethanolGrams * bioOf(d);
       return {
         ...d,
         duration,
@@ -1385,19 +1514,44 @@
     }
   }
 
-  function renderFoodPanel(foodState, foodCentral) {
+  // Says what the logged meals did, and puts each drink's own factor on its row
+  // — the point of logging a time is that you can see the credit fade.
+  function renderFoodPanel(meals, drinks, factorOf) {
     const panel = document.getElementById('foodEffect');
+    for (const row of document.querySelectorAll('#drinksListContainer > div')) {
+      row.querySelector('.drink-food-factor')?.remove();
+    }
     if (!panel) return;
-    panel.textContent = foodState === 'empty'
-      ? 'Nothing is assumed in your favour: all of the alcohol is taken to reach your blood.'
-      : `Food cuts how much alcohol reaches your blood — about ${Math.round((1 - foodCentral) * 100)}% less here. The upper curve still assumes it barely helped, because how much it helps is not something you can report.`;
+    if (!meals.length) {
+      panel.classList.add('hidden');
+      return;
+    }
+    panel.classList.remove('hidden');
+
+    const credited = drinks.map(d => factorOf(d)).filter(f => f < 1);
+    panel.textContent = credited.length === 0
+      ? 'No drink here is close enough to a meal to be credited for it: food is taken to have worn off after 3 hours.'
+      : `Each drink is credited by how long after a meal it was poured, fading to nothing over 3 hours. The upper curve still assumes the food barely helped, because how much it helps is not something anyone can report.`;
+
+    for (const drink of drinks) {
+      const factor = factorOf(drink);
+      if (!(factor < 1)) continue;
+      const row = document.querySelectorAll('#drinksListContainer > div')[drink.rowIndex];
+      if (!row) continue;
+      const tag = document.createElement('div');
+      tag.className = 'drink-food-factor text-[10px] font-semibold text-emerald-400 mt-1.5';
+      tag.textContent = `After food — ${Math.round((1 - factor) * 100)}% less alcohol reaching your blood (×${factor.toFixed(2)})`;
+      row.appendChild(tag);
+    }
   }
 
   function updateCalculations() {
     // Every change to a drink funnels through here, so this is where the list is
     // persisted and the Reset button is shown or hidden.
     saveDrinksToStorage();
-    const rowCount = document.querySelectorAll('#drinksListContainer > div').length;
+    saveMealsToStorage();
+    const rowCount = document.querySelectorAll('#drinksListContainer > div').length
+      + document.querySelectorAll('#mealsListContainer > div').length;
     const resetBtn = document.getElementById('resetDrinksBtn');
     if (resetBtn) {
       resetBtn.classList.toggle('hidden', rowCount === 0);
@@ -1423,9 +1577,11 @@
     const r = resolveDistributionVolume(preset, weightUsable ? weight : 160);
     renderBodyPanels({ r, preset, weightUsable });
 
-    const foodState = getFoodState();
-    const [foodUpper, foodCentral, foodLower] = FOOD_BIOAVAILABILITY[foodState].factors;
-    renderFoodPanel(foodState, foodCentral);
+    const meals = getMeals(res.earliestTime);
+    const foodUpper = bioavailabilityFor(meals, 0);
+    const foodCentral = bioavailabilityFor(meals, 1);
+    const foodLower = bioavailabilityFor(meals, 2);
+    renderFoodPanel(meals, drinks, foodCentral);
 
     if (hasError || drinks.length === 0 || !weightUsable) {
       document.getElementById('metricStandardDrinks').textContent = '0.0 Std Drinks';
@@ -1731,6 +1887,9 @@
   window.handleDrinkFinishChange = handleDrinkFinishChange;
   window.toggleClearRangeDisplay = toggleClearRangeDisplay;
   window.handleResetDrinks = handleResetDrinks;
+  window.addMealRow = addMealRow;
+  window.removeMealRow = removeMealRow;
+  window.handleMealTimeChange = handleMealTimeChange;
 
   window.addEventListener('DOMContentLoaded', () => {
     loadPresets();
@@ -1740,12 +1899,10 @@
     for (const id of ['bodyWeight', 'heightFt', 'heightIn', 'measureNeck', 'measureWaist', 'measureHip']) {
       document.getElementById(id).addEventListener('input', onBodyEdit);
     }
-    for (const id of ['genderFactor', 'foodState']) {
-      document.getElementById(id).addEventListener('change', onBodyEdit);
-    }
+    document.getElementById('genderFactor').addEventListener('change', onBodyEdit);
     restoreBodyFromStorage();
+    restoreMealsFromStorage();
     restoreDrinksFromStorage();
-    restoreFoodForLiveSession();
     updateCalculations();
   });
 </script>

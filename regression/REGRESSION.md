@@ -179,8 +179,8 @@ should — a 6'2" man really does hold about 10% more water than an average-heig
 ## 09-composition (`browser/09-composition.mjs`)
 
 Tape measurements and food. Body fat comes from the DoD circumference equations and `r` from the lean fraction
-(`(0.724/0.80) × (1 − %fat)`); food scales how much ethanol reaches the blood. The script writes both out
-independently of the page's copy.
+(`(0.724/0.80) × (1 − %fat)`). A meal is logged at a time and each drink is credited by the gap since it, fading
+linearly to nothing over 180 minutes. The script writes both models out independently of the page's copy.
 
 | ID | Check |
 |---|---|
@@ -191,14 +191,21 @@ independently of the page's copy.
 | CO.6–CO.8 | Women use the equation with the hip term; the hip field shows only for them |
 | CO.9–CO.12 | A missing hip, a waist at or under the neck, or no height falls back rather than guessing |
 | CO.13 | A body fat past what the equation was fitted on is refused |
-| CO.14–CO.16 | Empty stomach absorbs everything; a snack lowers the peak and a meal lowers it further, by the expected factor |
-| CO.17 | A declared meal barely moves the upper curve |
-| CO.18 | Food scales the dose rather than delaying the peak |
-| CO.19 | The standard-drinks pod counts what was poured, whatever was eaten |
-| CO.20–CO.21 | Food returns on a reload while the evening is open, but not once it is cleared |
-| CO.22 | No page errors |
+| CO.14 | The page's decay window and factors are the ones this script assumes |
+| CO.15 | A logged meal lands an hour before the first drink |
+| CO.16–CO.17 | A drink is credited by the gap since the meal, not in full, and its row shows its own factor |
+| CO.18–CO.19 | The credit fades with the gap and is gone by the window; a worn-off meal marks nothing and says so |
+| CO.20 | A meal eaten after a drink does not credit it |
+| CO.21 | A later snack does not cancel the residue of an earlier meal |
+| CO.22 | Even a meal eaten at the first sip barely moves the upper curve |
+| CO.23 | Food scales the dose rather than delaying the peak |
+| CO.24 | The standard-drinks pod counts what was poured, whatever was eaten |
+| CO.25–CO.26 | The meal is stored as an absolute instant and comes back with its time and size |
+| CO.27 | Reset clears the meals with the drinks |
+| CO.28–CO.29 | A meal past the horizon is dropped; rubbish in meal storage leaves the list empty |
+| CO.30 | No page errors |
 
-CO.18 allows the peak to move by a few minutes rather than none at all. Elimination is Michaelis–Menten, so a smaller
+CO.23 allows the peak to move by a few minutes rather than none at all. Elimination is Michaelis–Menten, so a smaller
 dose sits lower on the rate curve and turns over slightly sooner; what the check pins is that the shift is nothing
 like the half-hour-plus a gastric-emptying delay would produce, because the absorption kernel is untouched.
 

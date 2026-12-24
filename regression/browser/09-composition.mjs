@@ -17,7 +17,7 @@ const rFromFat = pct => (0.724 / 0.80) * (1 - pct / 100);
 await closeAll();
 const A = await open();
 
-const setBody = async ({ lb = 200, sex = 'male', ft = 5, inch = 10, neck = '', waist = '', hip = '', food = 'empty' } = {}) => {
+const setBody = async ({ lb = 200, sex = 'male', ft = 5, inch = 10, neck = '', waist = '', hip = '' } = {}) => {
   await A.setValue('#bodyWeight', String(lb));
   await A.setValue('#genderFactor', sex);
   await A.setValue('#heightFt', String(ft));
@@ -25,7 +25,6 @@ const setBody = async ({ lb = 200, sex = 'male', ft = 5, inch = 10, neck = '', w
   await A.setValue('#measureNeck', String(neck));
   await A.setValue('#measureWaist', String(waist));
   await A.setValue('#measureHip', String(hip));
-  await A.setValue('#foodState', food);
 };
 const shownPeak = () => A.ev(`parseFloat(document.getElementById('metricPeakCentral').textContent)`);
 const bounds = async () => {
@@ -98,70 +97,135 @@ const absurd = await A.ev(`navyBodyFatPercent('male', { neck: 10, waist: 80, hip
 ok('CO.13 a body fat the equation has no business predicting is refused', absurd === null,
   `${absurd} (the raw equation gives ${navyMale(80, 10, 70).toFixed(1)}%)`);
 
-// --- Food -------------------------------------------------------------------
-await setBody({ neck: 16, waist: 38, food: 'empty' });
-const emptyPeak = await shownPeak();
-ok('CO.14 an empty stomach assumes every gram reaches the blood',
-  near(emptyPeak, Number((await peakFor(200, rFromFat(mFat), 1)).toFixed(3)), 1e-9), String(emptyPeak));
+// --- Food: a meal logged at a time, crediting each drink by the gap ---------
+// Decay is linear to nothing over FOOD_EFFECT_MINUTES, written out here:
+//   factor(gap) = 1 - (1 - atFull) * (1 - gap/180),  for 0 <= gap < 180
+const EFFECT = 180;
+const AT_FULL = { snack: [1, 0.93, 0.86], meal: [0.97, 0.82, 0.67] };
+const factorAt = (gap, size, band) => (gap >= 0 && gap < EFFECT)
+  ? 1 - (1 - AT_FULL[size][band]) * (1 - gap / EFFECT) : 1;
 
-await setBody({ neck: 16, waist: 38, food: 'snack' });
-const snackPeak = await shownPeak();
-await setBody({ neck: 16, waist: 38, food: 'meal' });
-const mealPeak = await shownPeak();
-ok('CO.15 a snack lowers the peak and a meal lowers it further', mealPeak < snackPeak && snackPeak < emptyPeak,
-  `empty ${emptyPeak}%, snack ${snackPeak}%, meal ${mealPeak}%`);
-ok('CO.16 the central meal factor matches the one this script expects',
-  near(mealPeak, Number((await peakFor(200, rFromFat(mFat), 0.82)).toFixed(3)), 1e-9), `${mealPeak}% at 0.82`);
+ok('CO.14 the page uses the decay window and factors this script assumes',
+  await A.ev(`FOOD_EFFECT_MINUTES`) === EFFECT
+  && JSON.stringify(await A.ev(`FOOD_SIZES.meal.factors`)) === JSON.stringify(AT_FULL.meal),
+  `${await A.ev(`FOOD_EFFECT_MINUTES`)} min, ${JSON.stringify(await A.ev(`FOOD_SIZES.meal.factors`))}`);
+
+await setBody({ neck: 16, waist: 38 });
+const noFoodPeak = await shownPeak();
+const meals = () => A.ev(`document.querySelectorAll('#mealsListContainer > div').length`);
+const setMeal = async (hhmm, size) => {
+  await A.setValue('#mealsListContainer > div .meal-time', hhmm);
+  await A.setValue('#mealsListContainer > div .meal-size', size);
+};
+
+// A meal defaults to the hour before the first drink, which is 7 PM here.
+await A.click('#addMealBtn');
+ok('CO.15 a logged meal lands an hour before the first drink',
+  await meals() === 1 && (await A.ev(`document.querySelector('.meal-time').value`)) === '19:00',
+  await A.ev(`document.querySelector('.meal-time').value`));
+
+// The drink starts at 20:00, so the gap is 60 minutes: a third of the way
+// through the window, the meal has two thirds of its effect left.
+await setMeal('19:00', 'meal');
+const gap60 = factorAt(60, 'meal', 1);
+ok('CO.16 the drink is credited by the gap since the meal, not in full',
+  near(await shownPeak(), Number((await peakFor(200, rFromFat(mFat), gap60)).toFixed(3)), 1e-9),
+  `x${gap60.toFixed(4)} at a 60 min gap (x0.82 would be the full-meal value)`);
+ok('CO.17 and the drink row shows its own factor', /After food/.test(await A.ev(`document.querySelector('#drinksListContainer > div').textContent`)));
+
+// The same meal further back does less; past the window it does nothing.
+await setMeal('18:30', 'meal');
+const peak90 = await shownPeak();
+await setMeal('17:00', 'meal');
+const peak180 = await shownPeak();
+ok('CO.18 the credit fades with the gap and is gone by the window',
+  peak90 > noFoodPeak * 0.5 && peak180 === noFoodPeak,
+  `${peak90}% at a 90min gap, ${peak180}% at 180min, ${noFoodPeak}% with no meal`);
+ok('CO.19 a worn-off meal leaves the drink row unmarked and says so',
+  !/After food/.test(await A.ev(`document.querySelector('#drinksListContainer > div').textContent`))
+  && /worn off/.test(await A.ev(`document.getElementById('foodEffect').textContent`)),
+  await A.ev(`document.getElementById('foodEffect').textContent`));
+
+// A meal after a drink cannot retroactively help it.
+await setMeal('21:30', 'meal');
+ok('CO.20 a meal eaten after a drink does not credit it', await shownPeak() === noFoodPeak, `${await shownPeak()}% vs ${noFoodPeak}%`);
+
+// Two meals do not stack: the strongest still-working one wins.
+await setMeal('19:00', 'meal');
+const onlyDinner = await shownPeak();
+await A.click('#addMealBtn');
+await A.setValue('#mealsListContainer > div:nth-child(2) .meal-time', '19:45');
+await A.setValue('#mealsListContainer > div:nth-child(2) .meal-size', 'snack');
+ok('CO.21 a later snack does not cancel the residue of an earlier meal',
+  await meals() === 2 && await shownPeak() === onlyDinner, `${await shownPeak()}% vs ${onlyDinner}% for the dinner alone`);
 
 // Food must not move the worst case much: how much it helped is not reportable.
-await setBody({ neck: 16, waist: 38, food: 'empty' });
-const emptyHigh = (await bounds()).hi;
-await setBody({ neck: 16, waist: 38, food: 'meal' });
+await A.ev(`document.querySelectorAll('#mealsListContainer > div').forEach((r, i) => i && r.remove()); updateCalculations()`);
+await setMeal('20:00', 'meal'); // same minute as the drink: the strongest case
 const mealHigh = (await bounds()).hi;
-ok('CO.17 a declared meal barely moves the upper curve', mealHigh <= emptyHigh && mealHigh > emptyHigh * 0.95,
-  `upper bound ${emptyHigh}% → ${mealHigh}%`);
+await A.ev(`document.getElementById('mealsListContainer').innerHTML = ''; updateCalculations()`);
+const noFoodHigh = (await bounds()).hi;
+ok('CO.22 even a meal eaten at the first sip barely moves the upper curve',
+  mealHigh <= noFoodHigh && mealHigh > noFoodHigh * 0.95, `upper bound ${noFoodHigh}% -> ${mealHigh}%`);
 
-// It scales the dose, not the clock. The peak does not stay at exactly the same
-// minute — elimination is Michaelis-Menten, so a smaller dose sits lower on the
-// rate curve and turns over slightly sooner — but the shift is a few minutes,
-// not the half-hour-plus a gastric-emptying delay would produce. That is the
-// property worth pinning: the absorption kernel is untouched.
+// It scales the dose, not the clock: the peak does not stay at exactly the same
+// minute (Michaelis-Menten is non-linear, so a smaller dose turns over sooner)
+// but the shift is a few minutes, not the half-hour a delay model would give.
 const peakMinuteFor = food => A.ev(`(() => {
   const { drinks } = getDrinksData();
   const lastFinish = Math.max(...drinks.map(d => d.finishMinutes));
   return simulateCurve(drinks, 200 * 453.59237, 0.7, 0.0155, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish, ${food}).peakMinute;
 })()`);
 const [peakEmpty, peakMeal] = [await peakMinuteFor(1), await peakMinuteFor(0.67)];
-ok('CO.18 food scales the dose and barely moves the peak, rather than delaying it',
+ok('CO.23 food scales the dose and barely moves the peak, rather than delaying it',
   Math.abs(peakEmpty - peakMeal) <= 10, `peak minute ${peakEmpty} vs ${peakMeal}`);
 
-// Standard drinks count what was poured, not what reaches the blood, so the
-// food selector must not touch the pod. Checked against the closed form as well
-// as across the states: 16oz at 6.7% is 16*29.5735*0.067*0.789/14 drinks.
+// Standard drinks count what was poured, not what reaches the blood.
 const stdDrinks = () => A.ev(`document.getElementById('metricStandardDrinks').textContent`);
-const mealDrinks = await stdDrinks();
-await setBody({ neck: 16, waist: 38, food: 'empty' });
+const noFoodDrinks = await stdDrinks();
+await A.click('#addMealBtn');
+await setMeal('20:00', 'meal');
 const expected = `${(16 * 29.5735 * 0.067 * 0.789 / 14).toFixed(1)} Std Drinks`;
-ok('CO.19 the standard-drinks pod counts what was poured, whatever was eaten',
-  mealDrinks === await stdDrinks() && mealDrinks === expected, `${mealDrinks} vs ${await stdDrinks()}, expected ${expected}`);
+ok('CO.24 the standard-drinks pod counts what was poured, whatever was eaten',
+  noFoodDrinks === await stdDrinks() && noFoodDrinks === expected, `${noFoodDrinks} vs ${await stdDrinks()}, expected ${expected}`);
 
-// Food belongs to an evening: it comes back on a reload only while one is open.
-await setBody({ neck: 16, waist: 38, food: 'meal' });
+// A meal is part of the evening: it is stored with an absolute instant and
+// comes back with the drinks, and ages out on the same horizon they do.
+const stored = await A.ev(`JSON.parse(localStorage.getItem('bac_simulator_meals'))`);
+ok('CO.25 the meal is stored with an absolute instant',
+  Array.isArray(stored) && stored.length === 1 && stored[0].size === 'meal'
+  && new Date(stored[0].start).getTime() === new Date('2026-06-15T20:00:00').getTime(), JSON.stringify(stored));
+
 await A.close();
 let B = await open({ fresh: false });
-ok('CO.20 food comes back on a reload while the drinks are still there',
-  (await B.ev(`document.getElementById('foodState').value`)) === 'meal' && await B.ev(`document.querySelectorAll('#drinksListContainer > div').length`) > 0,
-  await B.ev(`document.getElementById('foodState').value`));
+ok('CO.26 the meal comes back on a reload, with its time and size',
+  await B.ev(`document.querySelectorAll('#mealsListContainer > div').length`) === 1
+  && (await B.ev(`document.querySelector('.meal-time').value`)) === '20:00'
+  && (await B.ev(`document.querySelector('.meal-size').value`)) === 'meal',
+  await B.ev(`document.querySelector('.meal-time').value`));
+
 await B.click('#resetDrinksBtn');
-await B.click('#resetDrinksBtn'); // clears the evening, leaves the body
+await B.click('#resetDrinksBtn');
+const cleared = await B.ev(`({ meals: localStorage.getItem('bac_simulator_meals'), drinks: localStorage.getItem('bac_simulator_drinks'), rows: document.querySelectorAll('#mealsListContainer > div').length })`);
+ok('CO.27 Reset clears the meals with the drinks', cleared.meals === null && cleared.drinks === null && cleared.rows === 0, JSON.stringify(cleared));
+
 await B.close();
-B = await open({ fresh: false });
-ok('CO.21 but not once that evening is gone, so last night cannot lower tonight',
-  (await B.ev(`document.getElementById('foodState').value`)) === 'empty' && (await B.ev(`document.getElementById('measureWaist').value`)) === '38',
-  `food ${await B.ev(`document.getElementById('foodState').value`)}, waist kept ${await B.ev(`document.getElementById('measureWaist').value`)}`);
+B = await open({ init: `localStorage.setItem('bac_simulator_meals', JSON.stringify([
+  { label: 'Ancient', size: 'meal', start: '2026-06-13T19:00:00' },
+  { label: 'Tonight', size: 'snack', start: '2026-06-15T19:00:00' }
+]))` });
+ok('CO.28 a meal older than the horizon is dropped, a recent one kept',
+  await B.ev(`document.querySelectorAll('#mealsListContainer > div').length`) === 1
+  && (await B.ev(`document.querySelector('.meal-name').value`)) === 'Tonight',
+  await B.ev(`document.querySelector('.meal-name').value`));
+
+await B.close();
+B = await open({ init: `localStorage.setItem('bac_simulator_meals', JSON.stringify([{ size: 'banquet', start: 'nonsense' }, 'nope']))` });
+ok('CO.29 rubbish in meal storage leaves the list empty without error',
+  await B.ev(`document.querySelectorAll('#mealsListContainer > div').length`) === 0 && B.errors().length === 0, B.errors().join(' | '));
 
 const errs = [...A.errors(), ...B.errors()];
-ok('CO.22 no page errors', errs.length === 0, errs.join(' | '));
+ok('CO.30 no page errors', errs.length === 0, errs.join(' | '));
 
 await B.ev(`localStorage.clear()`);
 await B.close();

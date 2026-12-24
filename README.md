@@ -15,7 +15,7 @@ This simplified educational simulation cannot measure or reliably predict an ind
 
 ## ✨ Features
 * **Customizable User Profiles:** Input custom body weight (lbs) and biological sex factors, plus an **optional height** that replaces the sex-average distribution volume with one regressed on your own build, and **optional tape measurements** (neck, waist, and hip for women) that derive it from your actual body fat and narrow the uncertainty band. All of it is remembered across visits, so the optional inputs are entered once rather than every time; only values the model would accept are stored, and Reset leaves the profile alone.
-* **Food:** Declare what you had eaten and the model scales how much ethanol reaches your blood. Deliberately credited less than controlled trials report, and tied to the session rather than the profile — last night's dinner cannot lower tonight's curve.
+* **Food, with a time:** Log a meal the way you log a drink and each drink is credited by the gap since you ate, fading to nothing over three hours — so a 7 PM dinner helps the 8 PM beer and not the midnight nightcap. Deliberately credited less than controlled trials report. Meals are part of the evening, not the profile: they persist and age out exactly as drinks do, and Reset clears them together.
 * **Flexible Drink Logging:** Add, clone, and manage customized drinks with adjustable volume (oz), ABV (%), and active start/finish windows.
 * **The List Is Remembered:** Drinks survive a refresh, stored as absolute instants so an evening reopened after midnight keeps its times rather than replaying them against today. Anything finishing further back than the 36-hour simulation horizon is dropped on load. A **Reset** button clears the list, arming on the first press and clearing on the second.
 * **Interactive Preset Management:** Quick-select common drink presets or edit them via an integrated accordion drawer.
@@ -76,18 +76,29 @@ Food is modelled as a cut in how much ethanol reaches the blood, **not** as a de
 pushes the peak later is not what the evidence shows: a
 [scoping review](https://academic.oup.com/jpubhealth/article/45/3/612/6770314) found the timing results mixed, and one
 beer study had the fed peak arrive *earlier* (32 min against 41). What is consistent is the size of the peak and the
-total exposure, which fall through first-pass metabolism. So the absorption kernel is untouched and the dose is scaled:
+total exposure, which fall through first-pass metabolism. So the absorption kernel is untouched and the dose is scaled.
 
-| Stomach | Worst case | Central | Best case |
+A meal is logged **at a time**, like a drink, and each drink is credited by how long after the meal it was poured —
+nobody is asked the per-drink question, it is derived from the two times. At the meal itself the factor is:
+
+| Size | Worst case | Central | Best case |
 |---|---|---|---|
-| Empty (default) | 1.00 | 1.00 | 1.00 |
 | A snack | 1.00 | 0.93 | 0.86 |
 | A full meal | 0.97 | 0.82 | 0.67 |
 
+and it fades linearly to 1.00 (no credit) over **3 hours**, so a 7 PM dinner gives an 8 PM beer ×0.88 and an 11:40 PM
+nightcap nothing. Several meals do not stack: the strongest one still working wins, so a crisp at 10 cannot cancel
+the residue of dinner at 7.
+
 Controlled trials report 33% to over 50% off the peak for a ~700 kcal meal taken immediately before drinking. Nobody
-selecting "a full meal" here has promised that, so the central estimate sits well under the published figures and the
+logging "a full meal" here has promised that, so the central estimate sits well under the published figures and the
 worst case assumes the food did almost nothing. The upper curve barely moves, because how much a meal helped is not
 something anyone can report accurately — and this is a tool people might consult before driving.
+
+**The 3-hour decay is the one number in the model with no clean source.** Gastric emptying half-times are published,
+but "how much of the first-pass benefit survives *n* hours" is an inference from them, not a measured quantity. A
+large meal is genuinely still emptying at three hours, so a linear fade to nothing by then is deliberately short —
+wrong in the cautious direction.
 
 Elimination follows **Michaelis–Menten** kinetics, `rate = Vmax × BAC / (Km + BAC)`, with `Km = 0.008%`. At the BAC
 levels a session actually reaches this is almost indistinguishable from the familiar flat hourly rate. It differs
