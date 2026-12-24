@@ -569,8 +569,19 @@
       if (!Object.prototype.hasOwnProperty.call(FOOD_SIZES, size)) return;
       presets[selectedPresetKey] = { label, kind: 'food', size };
     } else {
-      const volume = Number(document.getElementById('editPresetVolume').value);
-      const abv = Number(document.getElementById('editPresetAbv').value);
+      const volInput = document.getElementById('editPresetVolume');
+      const abvInput = document.getElementById('editPresetAbv');
+      // Turning a food preset into a drink leaves these two blank, because
+      // food has neither, so the validation below refused to save and the
+      // switch did nothing at all. Seed them instead. Only on that crossing:
+      // a blank field on a preset that is already a drink is someone midway
+      // through retyping it, and must be left alone.
+      if (isFoodPreset(current) && !volInput.value && !abvInput.value) {
+        volInput.value = DEFAULT_PRESETS.beer.volume;
+        abvInput.value = DEFAULT_PRESETS.beer.abv;
+      }
+      const volume = Number(volInput.value);
+      const abv = Number(abvInput.value);
       if (!(volume > 0) || !(abv > 0 && abv <= 100)) return;
       presets[selectedPresetKey] = { label, volume, abv };
     }

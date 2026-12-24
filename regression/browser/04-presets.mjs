@@ -72,6 +72,24 @@ await A.click('#addDrinkNowBtn');
 ok('PS.12 and goes back to logging a drink when a drink preset is selected',
   await A.ev(`document.querySelectorAll('.drink-row').length`) === 1, String(await A.ev(`document.querySelectorAll('.drink-row').length`)));
 
+// ...and back again. Food has no volume or ABV, so crossing to Drink leaves
+// both blank; the save used to refuse that and the switch did nothing, leaving
+// a preset that said Drink in the editor and stayed food everywhere else.
+// PS.12 moved the selection to Shot, so put it back on the food one first.
+await A.ev(`selectPresetGroup('wine')`);
+await A.setValue('#editPresetKind', 'drink');
+const backToDrink = await A.ev(`JSON.parse(localStorage.getItem('bac_simulator_presets')).wine`);
+ok('PS.12b switching a food preset back to a drink takes effect, with a volume and ABV seeded',
+  backToDrink && backToDrink.kind === undefined && backToDrink.volume > 0 && backToDrink.abv > 0,
+  JSON.stringify(backToDrink));
+ok('PS.12c and the editor shows the seeded values rather than empty fields',
+  (await A.ev(`document.getElementById('editPresetVolume').value`)) !== ''
+  && (await A.ev(`document.getElementById('editPresetAbv').value`)) !== '',
+  `${await A.ev(`document.getElementById('editPresetVolume').value`)}oz / ${await A.ev(`document.getElementById('editPresetAbv').value`)}%`);
+ok('PS.12d the preset button drops its food styling too',
+  (await A.ev(`[...document.querySelectorAll('#presetsButtonGroup button')].map(b => b.textContent.trim()).find(t => t.startsWith('Burrito'))`)).includes('oz'),
+  await A.ev(`[...document.querySelectorAll('#presetsButtonGroup button')].map(b => b.textContent.trim()).find(t => t.startsWith('Burrito'))`));
+
 // The selection is part of the setup, so it is remembered like the presets are.
 await A.close();
 A = await open();
