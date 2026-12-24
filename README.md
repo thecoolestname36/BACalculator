@@ -51,6 +51,14 @@ with every other figure in the model by 10–20% — a 150 lb woman's peak moved
 height, on no new information about her at all. The regression is fitted on ordinary builds and keeps extrapolating
 past them — it returns a negative `r` for a 650 lb 4'6" body — so the result is clamped to 0.40–0.90.
 
+It is also **bounded so the volume it implies cannot shrink**. The regression is linear in mass, so `mass × r` is a
+downward parabola: past its turning point each extra kilogram takes away more volume than the mass puts back, and
+the model reversed — a heavier person reached a *higher* peak and took *longer* to clear. A body does not lose water
+by gaining fat. The turn falls at 258 lb for 5'9" and 271 lb for 6'2", real builds rather than absurd ones. Past it
+the extra mass is treated as pure fat carrying no water, so the volume plateaus: the peak stops falling with weight
+and never starts rising. Tape measurements never had the problem, since the circumference equations do not use
+weight at all.
+
 The band around `r` widens as the information thins: ±7% from tape measurements, ±12% from a stated height, ±13% when
 the height is assumed (US adult height SD is about 7.4 cm, worth roughly 5% of `r` through the per-cm term, added in
 quadrature). The ±12% is inherited from the original per-sex band and is the one figure here still unsourced —

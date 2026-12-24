@@ -710,10 +710,31 @@
   //                per-cm term, so roughly 5% on top of the 12%, in quadrature.
   const R_BAND_FRACTION = { composition: 0.07, height: 0.12, average: 0.13 };
 
+  /**
+   * r from Seidl's regression, bounded so the volume it implies cannot shrink.
+   *
+   * The regression is linear in mass, so the distribution volume it describes,
+   * mass x r, is a downward parabola — and past its turning point each extra
+   * kilogram takes away more volume than the mass puts back. Below that the
+   * model behaves: a heavier person reaches a lower peak. Above it the model
+   * reverses and says a heavier person gets drunker on the same drinks and
+   * takes longer to clear, which cannot happen; a body does not lose water by
+   * gaining fat. At 5'9" the turn is at 258 lb, at 6'2" 271 lb — real builds,
+   * not absurd ones, and well inside what the clamp below would catch.
+   *
+   * It is extrapolation past the builds Seidl fitted. Past the turning point
+   * the extra mass is treated as pure fat carrying no water, so the volume
+   * plateaus: the peak stops falling with weight, and never starts rising.
+   */
   function widmarkRFromBody(sex, weightLb, heightCm) {
     const c = SEIDL[sex] ?? SEIDL.male;
-    const r = c.base + c.perKg * (weightLb * LB_PER_KG) + c.perCm * heightCm;
-    return Math.min(R_MAX, Math.max(R_MIN, r));
+    const kg = weightLb * LB_PER_KG;
+    if (!(kg > 0)) return Math.min(R_MAX, Math.max(R_MIN, c.base + c.perCm * heightCm));
+    const atZeroMass = c.base + c.perCm * heightCm;
+    const turnKg = atZeroMass / (2 * -c.perKg);
+    const massThatHoldsWater = Math.min(kg, turnKg);
+    const volumeKg = massThatHoldsWater * (atZeroMass + c.perKg * massThatHoldsWater);
+    return Math.min(R_MAX, Math.max(R_MIN, volumeKg / kg));
   }
 
   /** r from the lean fraction of the body: the mechanistic route. */

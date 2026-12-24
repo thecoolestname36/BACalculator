@@ -111,6 +111,24 @@ for (const [lb, sex] of [[200, 'male'], [150, 'female'], [240, 'male']]) {
     stated === assumed, `assumed ${assumed}% vs stated ${stated}%`);
 }
 
+// Seidl's r is linear in mass, so the volume it implies - mass x r - is a
+// downward parabola, and past its turning point the model used to say a
+// heavier person gets drunker on the same drinks and takes longer to clear.
+// A body does not lose water by gaining fat. Swept across real builds, from
+// slight to very heavy, the peak must never rise with weight.
+await setBody(200, 'male', 5, 9);
+const sweep = [];
+for (const lb of [140, 180, 220, 260, 300, 340, 380]) {
+  await setBody(lb, 'male', 5, 9);
+  sweep.push({ lb, peak: await shownPeak(), volume: Number((await A.ev(`widmarkRFromBody('male', ${lb}, 175.26)`) * lb * 0.45359237).toFixed(2)) });
+}
+ok('BD.19 a heavier person never peaks higher than a lighter one',
+  sweep.every((s, i) => i === 0 || s.peak <= sweep[i - 1].peak),
+  sweep.map(s => `${s.lb}lb ${s.peak}%`).join('  '));
+ok('BD.20 and the distribution volume plateaus rather than shrinking',
+  sweep.every((s, i) => i === 0 || s.volume >= sweep[i - 1].volume - 0.01),
+  sweep.map(s => `${s.lb}lb ${s.volume}kg`).join('  '));
+
 // The explanations live behind an info mark rather than as standing prose, so
 // the card is not mostly paragraphs. They still say what they said.
 const noteState = id => A.ev(`(() => {

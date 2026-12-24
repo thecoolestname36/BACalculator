@@ -195,7 +195,13 @@ The optional height input. Given one, the Widmark factor `r` is regressed on mas
 | BD.10 | The band still brackets the central estimate |
 | BD.11–BD.12 | The panel reports the fraction in use and what it is compared with, and says so when assuming |
 | BD.12b | Stating exactly the average height changes nothing — the two tiers meet without a seam |
-| BD.13 | No page errors |
+| BD.14–BD.17 | The height and measurements explanations sit behind info marks: shut until tapped, fully on screen, one at a time, dismissed by a tap elsewhere |
+| BD.19–BD.20 | A heavier person never peaks higher than a lighter one, and the distribution volume plateaus rather than shrinking |
+| BD.18 | No page errors |
+
+BD.19 is the one that caught a real reversal. Seidl's `r` is linear in mass, so `mass × r` is a downward parabola;
+past its turning point — 258 lb at 5'9" — the model said a heavier person gets drunker on the same drinks and takes
+longer to clear. The sweep runs from slight to very heavy and asserts the peak never rises.
 
 BD.12b is the check that keeps the tiers honest. There is one route to `r`, Seidl's regression, and the tiers differ
 only in where the height comes from — measured, or the population average. So entering the average height outright
