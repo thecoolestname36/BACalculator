@@ -556,20 +556,28 @@
       btn.type = 'button';
       btn.onclick = () => selectPresetGroup(key);
       
-      // Food keeps the amber it has everywhere else, so the quick row says what
-      // kind of thing you are about to add before you add it.
+      // A food preset wears the meal row's own colours, so the quick row and the
+      // list read as one thing: idle, it is the row's amber-950/30 fill behind
+      // the row's heavy amber-600 left edge; selected, that accent becomes the
+      // fill. Amber is a light hue, so the selected chip takes dark ink rather
+      // than the white a drink uses — white on amber-600 is 3.2:1, under the
+      // floor, where near-black is 6.6:1. Blue is one step darker than it was
+      // for the same reason: the small second line failed at blue-600.
       const food = isFoodPreset(p);
-      btn.className = `flex-1 px-1.5 py-1 text-left transition flex flex-col justify-center min-w-0 border-r border-slate-700/80 ${
-        isSelected
-          ? (food ? 'bg-amber-600 text-white font-semibold' : 'bg-blue-600 text-white font-semibold')
-          : (food ? 'bg-amber-950/40 text-amber-200 hover:bg-amber-900/40' : 'bg-slate-900 text-slate-300 hover:bg-slate-800/80')
-      }`;
+      const tone = food
+        ? (isSelected
+            ? { box: 'bg-amber-600 border-l-4 border-l-amber-600 font-semibold', label: 'text-black', detail: 'text-amber-950' }
+            : { box: 'bg-amber-950/30 border-l-4 border-l-amber-600 hover:bg-amber-900/40', label: 'text-amber-100', detail: 'text-amber-500' })
+        : (isSelected
+            ? { box: 'bg-blue-700 font-semibold', label: 'text-white', detail: 'text-blue-200' }
+            : { box: 'bg-slate-900 hover:bg-slate-800/80', label: 'text-slate-100', detail: 'text-slate-400' });
+      btn.className = `flex-1 px-1.5 py-1 text-left transition flex flex-col justify-center min-w-0 border-r border-slate-700/80 ${tone.box}`;
       btn.setAttribute('aria-pressed', String(isSelected));
 
       const detail = food ? FOOD_SIZES[p.size].label : `${p.volume}oz | ${p.abv}%`;
       btn.innerHTML = `
-        <span class="block text-[11px] font-bold leading-tight truncate ${food && !isSelected ? 'text-amber-100' : 'text-slate-100'}">${escapeHtml(p.label)}</span>
-        <span class="block text-[9px] ${isSelected ? 'text-white/80' : (food ? 'text-amber-300/80' : 'text-slate-400')} leading-tight truncate mt-0.5">${escapeHtml(detail)}</span>
+        <span class="block text-[11px] font-bold leading-tight truncate ${tone.label}">${escapeHtml(p.label)}</span>
+        <span class="block text-[9px] ${tone.detail} leading-tight truncate mt-0.5">${escapeHtml(detail)}</span>
       `;
       container.appendChild(btn);
     });
