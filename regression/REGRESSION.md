@@ -1,0 +1,120 @@
+# Regression checklist
+
+The end-to-end regression run: the real page in headless Chromium, served by a local static server, its clock frozen
+with the app's own `?time=` debug override. It covers what reading the code cannot: the simulator's math against
+closed-form predictions, the drink list's time handling, preset persistence, the chart's painting and interaction, and
+hostile or broken input.
+
+## The stack
+
+`scripts/start-stack.sh` starts a static file server for the repo (`python3 -m http.server`, port `APP_PORT`, 8321) and
+headless Chromium with its DevTools port (`CDP_PORT`, 9444). Everything it writes goes to `run/` (git-ignored: logs,
+pids, the Chromium profile). `scripts/stop-stack.sh` stops both. `scripts/run-all.sh` runs every script in
+`browser/` in order and summarises `run/results.log`; `--keep` leaves the stack up, `--no-start` uses one you started.
+The scripts drive Chromium over the DevTools protocol (`browser/lib.mjs`, plain Node ≥ 22, no dependencies) and print
+`PASS`/`FAIL` with a check ID. Chart.js and Tailwind come from their CDNs, so `05-chart` needs the internet once;
+everything else runs offline.
+
+Run it before a release and after any change to the simulation, the drink list, the presets or the chart.
+
+## The model the math checks hold the app to
+
+Ethanol grams = oz × 29.5735 × (abv/100) × 0.789. A drink's intake is uniform over its window (or instant). Each
+minute's intake absorbs over 45 minutes with fraction 1−(1−a/45)². Absorbed grams raise BAC by
+grams/(weight_g × r) × 100. Elimination is Michaelis–Menten, rate = Vmax × BAC / (Km + BAC) with Km = 0.008%,
+integrated over ten sub-minute steps interleaved with absorption. Peak and clear time are tracked per minute inside
+the engine, never read off the chart samples (which are every 5 minutes).
+
+`02-math.mjs` never compares the engine to itself. Two independent closed forms do the work:
+
+- With **Vmax = 0** the curve is pure absorption, so every point is exactly `total × frac(age)` and the final value is
+  exactly `grams/(weight × r) × 100`. Held to 1e-9.
+- In the **pure-decay phase** Michaelis–Menten integrates exactly to `t₂ − t₁ = [Km·ln(C₁/C₂) + (C₁ − C₂)] / Vmax`.
+  This checks the rate law and the sub-minute integration together; the engine currently agrees to about 0.01 minutes
+  over a three-hour span.
+
+"Clear" means below 0.01%, not true zero — a Michaelis–Menten curve never reaches zero. The clear minute is the
+**final** crossing below that threshold, so a curve still climbing toward it (or dipping between drinks) does not
+count.
+
+## 01-basics (`browser/01-basics.mjs`)
+
+| ID | Check |
+|---|---|
+| BS.1–BS.2 | A fresh page: no drink rows, placeholder pods (—, —, 0.0 Std Drinks) |
+| BS.3 | The disclaimer is shown |
+| BS.4 | The injected `data:` manifest is on the page |
+| BS.5 | No service worker is registered (the blob-URL one never worked and was removed) |
+| BS.6 | The legend starts at 0.000% |
+| BS.7 | No page errors |
+
+## 02-math (`browser/02-math.mjs`)
+
+| ID | Check |
+|---|---|
+| MA.0 | The page's Km and clear threshold are the ones this script assumes |
+| MA.1 | A 1.5 oz 40% shot is 14.00 g of ethanol |
+| MA.2–MA.3 | Conservation with elimination off: the final BAC is exactly total/(weight×r)×100 — instant and over 90 minutes |
+| MA.4 | With elimination off every sample equals the absorption closed form, within 1e-9 |
+| MA.5 | The decay phase matches the analytic Michaelis–Menten integral over 3 hours |
+| MA.6 | The instantaneous rate equals Vmax × C/(Km + C) at the measured concentration |
+| MA.7 | Saturation is real: the last 0.01% takes markedly longer than a straight line would |
+| MA.8–MA.9 | The curve is at or below 0.01% from the reported clear minute on, and that minute matches the analytic integral |
+| MA.9b | A drink finishing before BAC reaches the threshold does not report clear at its finish (the final crossing, not the first) |
+| MA.9c | A dose that never reaches the threshold is clear once the drink is finished |
+| MA.10–MA.11 | Peak and clear minute do not depend on where the 5-minute sample grid falls; the tracked peak is at least the highest sample |
+| MA.12 | BAC never negative, never rising after absorption ends |
+| MA.13 | Spreading the same alcohol over 2 hours peaks lower and clears no earlier |
+| MA.14 | The standard-drinks pod: 12 oz at 5% is 1.0 |
+| MA.15–MA.17 | The peak pod and its bounds equal the engine's exact peaks; the bounds bracket the central estimate |
+| MA.18–MA.19 | The clear pod, as a duration and as a clock time, equals the engine's clear minute exactly |
+| MA.20 | The pod says what it measures ("Below 0.01%") |
+| MA.21 | Peak falls with weight, rises with the female r presets |
+| MA.22 | Two identical drinks double the standard drinks |
+| MA.23 | No page errors |
+
+## 03-drinks (`browser/03-drinks.mjs`)
+
+| ID | Check |
+|---|---|
+| DR.1 | Add now starts at the frozen clock, 30 minutes long |
+| DR.2 | Add next starts when the last drink ends |
+| DR.3 | Add next takes the latest-finishing drink's duration |
+| DR.4 | A clone keeps the drink's name, volume, ABV, start and duration |
+| DR.5–DR.6 | Deleting removes the right rows |
+| DR.7 | Moving a start moves the finish with it |
+| DR.8–DR.9 | A finish past midnight runs into the next day and still computes |
+| DR.10 | Removing every drink empties the pods |
+| DR.11 | No page errors |
+
+## 04-presets (`browser/04-presets.mjs`)
+
+| ID | Check |
+|---|---|
+| PS.1 | The four default presets |
+| PS.2 | Add now adds the selected preset |
+| PS.3–PS.5 | A live edit renames the button, is saved, and survives a reload |
+| PS.6 | localStorage `"null"` falls back to the defaults |
+| PS.7 | Invalid saved entries are dropped, valid ones kept |
+| PS.8 | No page errors |
+
+## 05-chart (`browser/05-chart.mjs`, needs the internet: Chart.js is a CDN script)
+
+| ID | Check |
+|---|---|
+| CH.1 | Three curves, one value per label |
+| CH.2 | The amber drink box is painted where the drink is, and not elsewhere (canvas pixels) |
+| CH.3 | A drink between the 5-minute samples is still painted at its minute (positions come from minutes, not label lookup) |
+| CH.4 | Past 24 hours every drink box is finite and in order (clock labels repeat; no label-collision jumps) |
+| CH.5 | The first tap on the canvas selects a point and the legend shows that point's exact value (no focus needed first) |
+| CH.6 | No page errors |
+
+## 06-hardening (`browser/06-hardening.mjs`)
+
+| ID | Check |
+|---|---|
+| HD.1 | Markup in a drink name stays text through a clone |
+| HD.2–HD.3 | Markup in a preset label stays text, also after a reload from localStorage |
+| HD.4 | A drink without a volume: the row says so and every pod and the legend empty |
+| HD.5–HD.6 | An out-of-range weight empties the pods (no epoch timestamp in the legend); a good one brings the result back |
+| HD.7 | No page errors |

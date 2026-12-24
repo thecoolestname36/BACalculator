@@ -1,0 +1,8 @@
+# Release build output
+publish/
+
+# Cloudflare wrangler local cache (account id, project name)
+.wrangler/
+
+# Regression run output (stack logs, Chromium profile, results)
+regression/run/

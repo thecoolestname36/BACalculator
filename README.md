@@ -20,9 +20,28 @@ This simplified educational simulation cannot measure or reliably predict an ind
 * **Uncertainty Envelope Modeling:** Renders an interactive Chart.js visualization capturing middle baseline estimates alongside upper and lower range boundaries to convey biological variation.
 * **Glanceable Summary Pods:** 
   * *Simulated Peak:* Highlights central model peaks alongside full physiological bounds.
-  * *Clear Range (Interactive):* Toggleable button that switches between displaying the clear-time clock window and total duration.
+  * *Time Below 0.01% (Interactive):* Toggleable button that switches between the clock window and the total duration.
   * *Total Volume:* Tracks standard drinks (14g ethanol baseline).
-* **PWA Capable:** Includes an injected dynamic service worker and web app manifest for standalone mobile/desktop usage.
+* **Installable:** Injected web app manifest for standalone mobile/desktop usage.
+
+---
+
+## 🧪 The model
+Ethanol mass is `oz × 29.5735 × (abv/100) × 0.789`. A drink's intake is spread uniformly between its start and finish
+times, and each minute's intake absorbs over 45 minutes along a saturating curve. Absorbed ethanol raises BAC by
+`grams / (body_mass_g × r) × 100`, the Widmark relation, with `r` taken from sex presets.
+
+Elimination follows **Michaelis–Menten** kinetics, `rate = Vmax × BAC / (Km + BAC)`, with `Km = 0.008%`. At the BAC
+levels a session actually reaches this is almost indistinguishable from the familiar flat hourly rate, which is why
+`Vmax` carries the usual 0.012 / 0.015 / 0.018 %/h values. It differs where it matters: below roughly 0.02% real
+clearance slows markedly, so a straight-line model reaches zero too early for everybody.
+
+Because a Michaelis–Menten curve approaches zero asymptotically and never arrives, there is no knowable "time to
+zero". The app reports **time below 0.01%** instead — under every legal limit and near the practical floor of
+evidential instruments.
+
+The three curves are a worst-case / best-case envelope rather than a confidence interval: the upper pairs the smallest
+distribution volume with the slowest clearance, the lower pairs the largest with the fastest.
 
 ---
 
@@ -30,6 +49,32 @@ This simplified educational simulation cannot measure or reliably predict an ind
 * **HTML5 / Single-File Architecture:** Fully contained client-side utility.
 * **Tailwind CSS:** Modern, responsive utility-first styling.
 * **Chart.js:** Interactive visualization canvas with touch/pointer support and custom plugin overlays.
+
+---
+
+## ✅ Testing
+`regression/` holds a headless-Chromium regression suite (plain Node, no dependencies). Run it with:
+
+```bash
+regression/scripts/run-all.sh
+```
+
+The math checks hold the engine to closed forms computed independently in the tests — exact absorption conservation
+with elimination disabled, and the analytic Michaelis–Menten integral
+`t₂ − t₁ = [Km·ln(C₁/C₂) + (C₁ − C₂)] / Vmax` through the decay phase. See
+[regression/REGRESSION.md](regression/REGRESSION.md) for the full checklist.
+
+---
+
+## 🚀 Releasing
+The app is served by Cloudflare Pages (project `bacalculator`). `scripts/release.sh` copies the page to `publish/wwwroot/index.html`, checks it and, after asking, uploads it with `npx wrangler`. Production takes only a `release/v*` tag on `main`:
+
+```bash
+git tag release/v0.1 && git push origin main release/v0.1
+scripts/release.sh
+```
+
+Deploying needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in your shell, never in the repo. `--build-only` stops before the upload, `--branch preview` deploys a preview, and `--help` lists the rest.
 
 ---
 

@@ -61,11 +61,11 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="bodyWeight">Weight (lbs)</label>
-                <input type="number" id="bodyWeight" value="200" step="1" min="50" max="700" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" oninput="updateCalculations();">
+                <input type="number" id="bodyWeight" value="200" step="1" min="50" max="700" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
               </div>
               <div>
                 <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="genderFactor">Sex</label>
-                <select id="genderFactor" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" onchange="updateCalculations();">
+                <select id="genderFactor" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
                   <option value="male" selected>Male</option>
                   <option value="female">Female</option>
                 </select>
@@ -126,7 +126,7 @@
 
             <!-- Clear Range Pod (Interactive Toggle Button) -->
             <div id="clearRangePod" onclick="toggleClearRangeDisplay()" class="bg-gradient-to-b from-slate-900 to-slate-950 px-3 py-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-slate-700/80 shadow-md flex sm:flex-col justify-between items-center sm:items-stretch cursor-pointer hover:border-emerald-500 transition-all group" title="Click to toggle between clock time and duration">
-              <span class="text-[9px] sm:text-[10px] text-emerald-300 font-extrabold uppercase tracking-widest text-left sm:text-center">Est. Time to Zero</span>
+              <span class="text-[9px] sm:text-[10px] text-emerald-300 font-extrabold uppercase tracking-widest text-left sm:text-center">Est. Time Below 0.01%</span>
               <div id="metricClearTime" class="flex sm:block items-center gap-2 mt-0.5 sm:mt-1.5 text-right sm:text-center">
                 <span id="metricClearCentral" class="block text-xs sm:text-sm font-black text-emerald-400 tracking-tight leading-tight">—</span>
                 <span id="metricClearBounds" class="block text-[10px] sm:text-[11px] font-bold text-slate-400 tracking-tight leading-tight">—</span>
@@ -193,7 +193,7 @@
 
         <!-- Chart Description at the bottom -->
         <div class="pt-3 border-t border-slate-700/60">
-          <p class="text-xs text-slate-400">Model output only — not a breathalyzer result or a driving-clearance time. Model limitations: simplified, fixed absorption shape; uniform intake between entered start and finish times; fixed elimination assumptions; no food, medications, health conditions, drinking-pattern variability, or individual calibration. Actual impairment and BAC can differ substantially.</p>
+          <p class="text-xs text-slate-400">Model output only — not a breathalyzer result or a driving-clearance time. Model limitations: simplified, fixed absorption shape; uniform intake between entered start and finish times; population-average Michaelis–Menten elimination constants rather than your own; &ldquo;below 0.01%&rdquo; stands in for sober, because elimination never reaches true zero; no food, medications, health conditions, drinking-pattern variability, or individual calibration. Actual impairment and BAC can differ substantially.</p>
         </div>
 
       </section>
@@ -225,31 +225,9 @@
       manifestLink.setAttribute('href', 'data:application/manifest+json,' + manifestString);
     }
 
-    if ('serviceWorker' in navigator) {
-      const swCode = `
-        const CACHE_NAME = 'bac-simulator-v1';
-        self.addEventListener('install', (e) => {
-          self.skipWaiting();
-        });
-        self.addEventListener('activate', (e) => {
-          e.waitUntil(clients.claim());
-        });
-        self.addEventListener('fetch', (e) => {
-          e.respondWith(
-            caches.match(e.request).then((cachedResponse) => {
-              return cachedResponse || fetch(e.request).catch(() => {
-                return caches.match('./');
-              });
-            })
-          );
-        });
-      `;
-      const blob = new Blob([swCode], { type: 'text/javascript' });
-      const swUrl = URL.createObjectURL(blob);
-      navigator.serviceWorker.register(swUrl).catch((err) => {
-        console.log('SW registration failed:', err);
-      });
-    }
+    // Note: no service worker. Registration from a blob: URL is rejected by
+    // browsers (same-origin script URL required), so the previous inline SW
+    // never registered. Offline support requires shipping a real sw.js.
   })();
 
   // --- Simulator Core Application Logic ---
@@ -257,7 +235,27 @@
   let drinkCounter = 0;
   const ABSORPTION_MINUTES = 45;
   const MAX_SIMULATION_HOURS_AFTER_LAST_FINISH = 36;
-  const BAC_ZERO_THRESHOLD = 0.00001;
+  const SAMPLE_STEP_MINUTES = 5;
+
+  // Elimination follows Michaelis-Menten kinetics: rate = Vmax × BAC / (Km + BAC).
+  // Vmax is the familiar zero-order rate the earlier model used outright, so at a
+  // BAC well above Km the two agree and party-level numbers are unchanged. Km is
+  // low enough that the difference shows only in the tail — which is where the old
+  // straight line was wrong: below roughly 0.02% real clearance slows markedly,
+  // and a linear model reaches zero too early for everyone.
+  const MM_KM = 0.008;              // %BAC at which elimination runs at half Vmax
+  const ELIMINATION_SUBSTEPS = 10;  // sub-minute steps: the rate law is non-linear
+  // "Clear" is a threshold, not true zero: a Michaelis-Menten curve approaches zero
+  // asymptotically and never arrives, so a true-zero time is not a knowable number.
+  // 0.01% is below every legal limit and near the practical floor of evidential
+  // breath and blood instruments.
+  const BAC_CLEAR_THRESHOLD = 0.01;
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
 
   // Debug time override helper supporting ?time=HH:MM or ?time=YYYY-MM-DDTHH:MM:SS
   function getCurTime() {
@@ -297,17 +295,34 @@
   let presets = {};
   let selectedPresetKey = 'craft_beer';
 
+  // Validates data parsed from localStorage: must be a plain object whose
+  // entries have a non-empty label, positive volume, and ABV in (0, 100].
+  function sanitizePresets(parsed) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const out = {};
+    for (const [key, p] of Object.entries(parsed)) {
+      if (!p || typeof p !== 'object') continue;
+      const label = typeof p.label === 'string' ? p.label.trim() : '';
+      const volume = Number(p.volume);
+      const abv = Number(p.abv);
+      if (label && Number.isFinite(volume) && volume > 0 && Number.isFinite(abv) && abv > 0 && abv <= 100) {
+        out[key] = { label, volume, abv };
+      }
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
   function loadPresets() {
+    let loaded = null;
     try {
       const saved = localStorage.getItem('bac_simulator_presets');
       if (saved) {
-        presets = JSON.parse(saved);
-      } else {
-        presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+        loaded = sanitizePresets(JSON.parse(saved));
       }
     } catch (e) {
-      presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+      loaded = null;
     }
+    presets = loaded || JSON.parse(JSON.stringify(DEFAULT_PRESETS));
     if (!presets[selectedPresetKey]) {
       selectedPresetKey = Object.keys(presets)[0] || 'craft_beer';
     }
@@ -370,8 +385,8 @@
       }`;
       
       btn.innerHTML = `
-        <span class="block text-[11px] font-bold leading-tight truncate text-slate-100">${p.label}</span>
-        <span class="block text-[9px] ${isSelected ? 'text-blue-100' : 'text-slate-400'} leading-tight truncate mt-0.5">${p.volume}oz | ${p.abv}%</span>
+        <span class="block text-[11px] font-bold leading-tight truncate text-slate-100">${escapeHtml(p.label)}</span>
+        <span class="block text-[9px] ${isSelected ? 'text-blue-100' : 'text-slate-400'} leading-tight truncate mt-0.5">${escapeHtml(p.volume)}oz | ${escapeHtml(p.abv)}%</span>
       `;
       container.appendChild(btn);
     });
@@ -468,12 +483,14 @@
     if (mode === 'clone' && customData.sourceRowId) {
       const sourceRow = document.getElementById(`drinkRow_${customData.sourceRowId}`);
       if (sourceRow) {
-        defaultStart = sourceRow.querySelector('.drink-start').value;
-        defaultFinish = sourceRow.querySelector('.drink-finish').value;
         defaultVolume = Number(sourceRow.querySelector('.drink-vol').value) || defaultVolume;
         defaultAbv = Number(sourceRow.querySelector('.drink-abv').value) || defaultAbv;
         defaultPresetName = sourceRow.querySelector('.drink-name').value || defaultPresetName;
-        if (sourceRow._prevStartIso) baseStartDate = new Date(sourceRow._prevStartIso);
+        if (sourceRow._prevStartIso && sourceRow._prevFinishIso) {
+          baseStartDate = new Date(sourceRow._prevStartIso);
+          const sourceDurationMs = new Date(sourceRow._prevFinishIso) - baseStartDate;
+          if (sourceDurationMs > 0) lastDurationMs = sourceDurationMs;
+        }
       }
     } else {
       if (rows.length > 0) {
@@ -483,10 +500,10 @@
             if (row._prevStartIso && row._prevFinishIso) {
               const sDate = new Date(row._prevStartIso);
               const fDate = new Date(row._prevFinishIso);
-              const dur = fDate - sDate;
-              if (dur > 0) lastDurationMs = dur;
               if (!latestFinishDate || fDate > latestFinishDate) {
                 latestFinishDate = fDate;
+                const dur = fDate - sDate;
+                if (dur > 0) lastDurationMs = dur;
               }
             }
           });
@@ -520,26 +537,26 @@
         <div class="col-span-10 space-y-1.5">
           <div class="grid grid-cols-12 gap-1.5">
             <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
-              <input type="text" value="${defaultPresetName}" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
+              <input type="text" value="${escapeHtml(defaultPresetName)}" aria-label="Drink name" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Name</span>
             </div>
             <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
-              <input type="time" value="${defaultStart}" class="drink-start bg-transparent text-xs font-semibold text-blue-400 focus:outline-none w-full text-left" oninput="handleDrinkStartChange(${id});">
+              <input type="time" value="${defaultStart}" aria-label="Drink start time" class="drink-start bg-transparent text-xs font-semibold text-blue-400 focus:outline-none w-full text-left" oninput="handleDrinkStartChange(${id});">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Start</span>
             </div>
           </div>
 
           <div class="grid grid-cols-12 gap-1.5">
             <div class="col-span-3 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
-              <input type="number" value="${defaultVolume}" step="0.5" min="0.1" class="drink-vol bg-transparent text-xs font-semibold text-white text-left focus:outline-none w-full" oninput="updateCalculations();">
+              <input type="number" value="${Number(defaultVolume)}" step="0.5" min="0.1" aria-label="Drink volume in ounces" class="drink-vol bg-transparent text-xs font-semibold text-white text-left focus:outline-none w-full" oninput="updateCalculations();">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">OZ</span>
             </div>
             <div class="col-span-3 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
-              <input type="number" value="${defaultAbv}" step="0.1" min="0.1" max="100" class="drink-abv bg-transparent text-xs font-semibold text-white text-left focus:outline-none w-full" oninput="updateCalculations();">
+              <input type="number" value="${Number(defaultAbv)}" step="0.1" min="0.1" max="100" aria-label="Drink alcohol by volume percent" class="drink-abv bg-transparent text-xs font-semibold text-white text-left focus:outline-none w-full" oninput="updateCalculations();">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">%</span>
             </div>
             <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
-              <input type="time" value="${defaultFinish}" class="drink-finish bg-transparent text-xs font-semibold text-slate-200 focus:outline-none w-full text-left" oninput="handleDrinkFinishChange(${id});">
+              <input type="time" value="${defaultFinish}" aria-label="Drink finish time" class="drink-finish bg-transparent text-xs font-semibold text-slate-200 focus:outline-none w-full text-left" oninput="handleDrinkFinishChange(${id});">
               <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">End</span>
             </div>
           </div>
@@ -674,7 +691,10 @@
     return 1 - remaining * remaining;
   }
 
-  function simulateCurve(drinks, bodyWeightGrams, rFactor, betaRate, timelineStart, timelineEnd) {
+  // Simulates BAC minute by minute. Peak and time-to-zero are tracked inside
+  // the minute loop at full resolution; `samples` (every SAMPLE_STEP_MINUTES)
+  // exist only to draw the chart.
+  function simulateCurve(drinks, bodyWeightGrams, rFactor, vmaxPerHour, timelineStart, timelineEnd, lastFinishMinutes) {
     const cohortLists = [];
     const drinkSchedules = drinks.map(d => {
       const duration = d.finishMinutes - d.startMinutes;
@@ -688,6 +708,9 @@
 
     const samples = [];
     let bac = 0;
+    let peak = 0;
+    let peakMinute = null;
+    let clearMinute = null;
 
     for (let minute = timelineStart; minute <= timelineEnd; minute++) {
       for (const drink of drinkSchedules) {
@@ -711,26 +734,40 @@
         if (age >= ABSORPTION_MINUTES) cohortLists.splice(i, 1);
       }
 
-      bac += (newlyAbsorbedGrams / (bodyWeightGrams * rFactor)) * 100;
-      bac = Math.max(0, bac - betaRate / 60);
+      // This minute's absorption and elimination are interleaved over sub-minute
+      // steps rather than applied one after the other: the Michaelis-Menten rate
+      // depends on the BAC it is acting on, so a single whole-minute step would
+      // eliminate at the wrong rate wherever the curve is moving quickly.
+      const addedBac = (newlyAbsorbedGrams / (bodyWeightGrams * rFactor)) * 100;
+      const dt = 1 / ELIMINATION_SUBSTEPS;
+      const addPerStep = addedBac / ELIMINATION_SUBSTEPS;
+      const vmaxPerMinute = vmaxPerHour / 60;
+      for (let s = 0; s < ELIMINATION_SUBSTEPS; s++) {
+        bac += addPerStep;
+        if (bac > 0) bac = Math.max(0, bac - dt * vmaxPerMinute * bac / (MM_KM + bac));
+      }
 
-      if ((minute - timelineStart) % 15 === 0) {
+      if (bac > peak) {
+        peak = bac;
+        peakMinute = minute;
+      }
+      // The clear time is the final crossing below the threshold, not the first
+      // minute that happens to be under it: early on, and between drinks, the
+      // curve is still on its way up. Going back above the threshold cancels a
+      // crossing already recorded. A session that never reaches the threshold is
+      // clear as soon as the last drink is finished.
+      if (bac > BAC_CLEAR_THRESHOLD) {
+        clearMinute = null;
+      } else if (clearMinute === null && minute >= lastFinishMinutes) {
+        clearMinute = minute;
+      }
+
+      if ((minute - timelineStart) % SAMPLE_STEP_MINUTES === 0) {
         samples.push({ minute, bac });
       }
     }
 
-    let peak = 0;
-    samples.forEach(s => { if (s.bac > peak) peak = s.bac; });
-    return { samples, peak };
-  }
-
-  function findFirstZeroAfterLastFinish(samples, lastFinish) {
-    for (const sample of samples) {
-      if (sample.minute >= lastFinish && sample.bac <= BAC_ZERO_THRESHOLD) {
-        return sample.minute;
-      }
-    }
-    return null;
+    return { samples, peak, peakMinute, clearMinute };
   }
 
   function updateLegendValues(upperVal = null, centralVal = null, lowerVal = null) {
@@ -739,12 +776,15 @@
     document.getElementById('legendValLower').textContent = lowerVal !== null ? `${lowerVal.toFixed(3)}%` : '0.000%';
   }
 
-  // Custom Chart Plugin: Warm Amber / Golden Ale ABV-weighted duration highlighting per drink
+  // Custom Chart Plugin: Warm Amber / Golden Ale ABV-weighted duration highlighting per drink.
+  // Drink positions are computed from minute offsets as fractional category
+  // indices ((minute - timelineStart) / step), not by formatted label lookup:
+  // label strings only exist on the sample grid and repeat across days.
   const drinkDurationBoxesPlugin = {
     id: 'drinkDurationBoxesPlugin',
     beforeDraw(chart, args, options) {
       const drinksData = options.drinks || [];
-      const earliestTime = options.earliestTime || Date.now();
+      const timelineStart = options.timelineStart || 0;
       if (!drinksData.length) return;
 
       const ctx = chart.ctx;
@@ -754,13 +794,13 @@
 
       ctx.save();
       drinksData.forEach((drink) => {
-        const startMin = drink.startMinutes;
-        const finishMin = drink.finishMinutes;
+        const startIndex = (drink.startMinutes - timelineStart) / SAMPLE_STEP_MINUTES;
+        const finishIndex = (drink.finishMinutes - timelineStart) / SAMPLE_STEP_MINUTES;
 
-        const startX = xAxis.getPixelForValue(formatTimeFromAbsoluteMinutes(startMin, earliestTime));
-        const endX = xAxis.getPixelForValue(formatTimeFromAbsoluteMinutes(finishMin, earliestTime));
+        const startX = xAxis.getPixelForValue(startIndex);
+        const endX = xAxis.getPixelForValue(finishIndex);
 
-        if (startX !== undefined && endX !== undefined) {
+        if (Number.isFinite(startX) && Number.isFinite(endX)) {
           const width = Math.max(8, endX - startX);
 
           // Calculate opacity scaling based on ABV and volume using warm amber tones
@@ -863,23 +903,13 @@
     const weight = Number.parseFloat(document.getElementById('bodyWeight').value);
     const preset = document.getElementById('genderFactor').value;
 
-    if (hasError || !Number.isFinite(weight) || weight < 50 || weight > 700) {
-      document.getElementById('metricPeakCentral').textContent = '—';
-      document.getElementById('metricPeakBounds').textContent = '—';
-      lastCalculatedClearData = { hasResult: false };
-      renderClearRangePodContent();
-      renderChart([], [], [], [], [], earliestTime);
-      updateLegendValues();
-      return;
-    }
-
-    if (drinks.length === 0) {
+    if (hasError || drinks.length === 0 || !Number.isFinite(weight) || weight < 50 || weight > 700) {
       document.getElementById('metricStandardDrinks').textContent = '0.0 Std Drinks';
       document.getElementById('metricPeakCentral').textContent = '—';
       document.getElementById('metricPeakBounds').textContent = '—';
       lastCalculatedClearData = { hasResult: false };
       renderClearRangePodContent();
-      renderChart([], [], [], [], [], earliestTime);
+      renderChart({ labels: [], upperData: [], centralData: [], lowerData: [] });
       updateLegendValues();
       return;
     }
@@ -887,12 +917,15 @@
     const totalEthanolGrams = drinks.reduce((sum, drink) => sum + drink.ethanolGrams, 0);
     document.getElementById('metricStandardDrinks').textContent = `${(totalEthanolGrams / 14).toFixed(1)} Std Drinks`;
 
+    // The band is a worst-case / best-case envelope, not a confidence interval: the
+    // upper curve pairs the smallest distribution volume with the slowest clearance,
+    // the lower curve the opposite. %BAC per hour at saturation (Vmax).
     const rUpper = preset === 'female' ? 0.49 : 0.60;
     const rCentral = preset === 'female' ? 0.55 : 0.68;
     const rLower = preset === 'female' ? 0.63 : 0.76;
-    const betaUpper = 0.012;
-    const betaCentral = 0.015;
-    const betaLower = 0.018;
+    const vmaxUpper = 0.012;
+    const vmaxCentral = 0.015;
+    const vmaxLower = 0.018;
 
     const firstStart = Math.min(...drinks.map(d => d.startMinutes));
     const lastFinish = Math.max(...drinks.map(d => d.finishMinutes));
@@ -900,9 +933,9 @@
     const timelineEnd = lastFinish + MAX_SIMULATION_HOURS_AFTER_LAST_FINISH * 60;
     const bodyWeightGrams = weight * 453.592;
 
-    const upper = simulateCurve(drinks, bodyWeightGrams, rUpper, betaUpper, timelineStart, timelineEnd);
-    const central = simulateCurve(drinks, bodyWeightGrams, rCentral, betaCentral, timelineStart, timelineEnd);
-    const lower = simulateCurve(drinks, bodyWeightGrams, rLower, betaLower, timelineStart, timelineEnd);
+    const upper = simulateCurve(drinks, bodyWeightGrams, rUpper, vmaxUpper, timelineStart, timelineEnd, lastFinish);
+    const central = simulateCurve(drinks, bodyWeightGrams, rCentral, vmaxCentral, timelineStart, timelineEnd, lastFinish);
+    const lower = simulateCurve(drinks, bodyWeightGrams, rLower, vmaxLower, timelineStart, timelineEnd, lastFinish);
 
     const peakCentral = central.peak;
     const peakLowBound = lower.peak;
@@ -911,11 +944,11 @@
     document.getElementById('metricPeakCentral').textContent = `${peakCentral.toFixed(3)}%`;
     document.getElementById('metricPeakBounds').textContent = `(${peakLowBound.toFixed(3)}% – ${peakHighBound.toFixed(3)}%)`;
 
-    const zeroMinuteUpper = findFirstZeroAfterLastFinish(upper.samples, lastFinish);
-    const zeroMinuteCentral = findFirstZeroAfterLastFinish(central.samples, lastFinish);
-    const zeroMinuteLower = findFirstZeroAfterLastFinish(lower.samples, lastFinish);
+    const clearMinuteUpper = upper.clearMinute;
+    const clearMinuteCentral = central.clearMinute;
+    const clearMinuteLower = lower.clearMinute;
 
-    if (zeroMinuteUpper === null || zeroMinuteCentral === null || zeroMinuteLower === null) {
+    if (clearMinuteUpper === null || clearMinuteCentral === null || clearMinuteLower === null) {
       lastCalculatedClearData = {
         hasResult: true,
         centralTimeStr: '>36h',
@@ -924,15 +957,15 @@
         boundsDurationStr: '(>36h range)'
       };
     } else {
-      const centralDiffMins = zeroMinuteCentral - firstStart;
-      const fastDiffMins = zeroMinuteLower - firstStart;
-      const slowDiffMins = zeroMinuteUpper - firstStart;
+      const centralDiffMins = clearMinuteCentral - firstStart;
+      const fastDiffMins = clearMinuteLower - firstStart;
+      const slowDiffMins = clearMinuteUpper - firstStart;
 
       const centralDurationStr = formatDurationMinutes(centralDiffMins);
       const boundsDurationStr = `(${formatDurationMinutes(fastDiffMins)} – ${formatDurationMinutes(slowDiffMins)})`;
 
-      const centralTimeStr = formatTimeFromAbsoluteMinutes(zeroMinuteCentral, earliestTime);
-      const boundsTimeStr = `(${formatTimeFromAbsoluteMinutes(zeroMinuteLower, earliestTime)} – ${formatTimeFromAbsoluteMinutes(zeroMinuteUpper, earliestTime)})`;
+      const centralTimeStr = formatTimeFromAbsoluteMinutes(clearMinuteCentral, earliestTime);
+      const boundsTimeStr = `(${formatTimeFromAbsoluteMinutes(clearMinuteLower, earliestTime)} – ${formatTimeFromAbsoluteMinutes(clearMinuteUpper, earliestTime)})`;
       
       lastCalculatedClearData = {
         hasResult: true,
@@ -945,9 +978,9 @@
 
     renderClearRangePodContent();
 
-    const displayEnd = zeroMinuteUpper === null
+    const displayEnd = clearMinuteUpper === null
       ? timelineEnd
-      : Math.min(timelineEnd, zeroMinuteUpper + 60);
+      : Math.min(timelineEnd, clearMinuteUpper + 60);
 
     const makeDisplay = result => result.samples.filter(s => s.minute <= displayEnd);
     const upperDisplay = makeDisplay(upper);
@@ -955,21 +988,21 @@
     const lowerDisplay = makeDisplay(lower);
 
     const labels = upperDisplay.map(s => formatTimeFromAbsoluteMinutes(s.minute, earliestTime));
-    renderChart(
+    renderChart({
       labels,
-      upperDisplay.map(s => Number(s.bac.toFixed(4))),
-      centralDisplay.map(s => Number(s.bac.toFixed(4))),
-      lowerDisplay.map(s => Number(s.bac.toFixed(4))),
-      central.samples,
+      upperData: upperDisplay.map(s => s.bac),
+      centralData: centralDisplay.map(s => s.bac),
+      lowerData: lowerDisplay.map(s => s.bac),
+      centralSamples: centralDisplay,
       peakHighBound,
       peakCentral,
       peakLowBound,
       drinks,
-      earliestTime
-    );
+      timelineStart
+    });
   }
 
-  function renderChart(labels, upperData, centralData, lowerData, centralSamples, peakHighBound, peakCentral, peakLowBound, drinks, earliestTime) {
+  function renderChart({ labels, upperData, centralData, lowerData, centralSamples = [], peakHighBound = null, peakCentral = null, peakLowBound = null, drinks = [], timelineStart = 0 }) {
     const canvas = document.getElementById('bacChart');
     if (!canvas || typeof Chart === 'undefined') return;
     const ctx = canvas.getContext('2d');
@@ -1025,7 +1058,7 @@
         interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: { display: false },
-          drinkDurationBoxesPlugin: { drinks: drinks || [], earliestTime: earliestTime || Date.now() },
+          drinkDurationBoxesPlugin: { drinks, timelineStart },
           tooltip: {
             enabled: false,
             external: function(context) {
@@ -1085,15 +1118,16 @@
     };
 
     canvas.onpointerdown = (e) => {
-      if (document.activeElement === canvas) {
-        isPointerDown = true;
-        canvas.setPointerCapture(e.pointerId);
-        activatePointAtEvent(e);
-      }
+      // Focus explicitly: pointerdown fires before click-focus, and some
+      // touch browsers never focus a non-input element on tap.
+      canvas.focus({ preventScroll: true });
+      isPointerDown = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      activatePointAtEvent(e);
     };
 
     canvas.onpointermove = (e) => {
-      if (!isPointerDown || document.activeElement !== canvas) return;
+      if (!isPointerDown) return;
       activatePointAtEvent(e);
     };
 
