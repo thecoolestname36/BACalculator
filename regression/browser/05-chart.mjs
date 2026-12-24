@@ -1,4 +1,4 @@
-// CH: the chart — the three curves, the timeline markers (a drink's window in blue and a meal in amber, painted at the
+// CH: the chart — the three curves, the timeline markers (a drink's window in gold and a meal in blue, painted at the
 // right minute on or off the sample grid and past midnight on a long night), and tapping the canvas to read values.
 // Needs the internet once: Chart.js is a CDN script.
 import { open, ok, done, closeAll, row, sleep } from './lib.mjs';
@@ -13,9 +13,10 @@ const shape = await A.ev(`({ sets: bacChartInstance.data.datasets.length, labels
 ok('CH.1 three curves, one value per label', shape.sets === 3 && shape.labels > 0 && shape.same, JSON.stringify(shape));
 
 // Where the plugin puts a drink's box, and whether its paint is really there.
-// One hue, one meaning: a drink's window is BLUE here because a drink is blue in
-// the list, and food is amber in both. So blue beats red inside the box and not
-// outside it — the reverse of the old amber boxes, which clashed with food.
+// One hue, one meaning, and each of the two things you can log carries its own
+// across the preset, the row and the chart: alcohol is gold, food is blue. So a
+// drink's window lays WARM paint over the slate surface, and the meal marker
+// below is the blue one.
 const probe = `(di => {
   const o = bacChartInstance.options.plugins.timelineMarkersPlugin;
   const d = o.drinks[di];
@@ -25,18 +26,14 @@ const probe = `(di => {
   return { x, inside: px(x + 3), outside: px(bacChartInstance.scales.x.right - 4) };
 })`;
 let box = await A.ev(`${probe}(0)`);
-// The chart's own surface is slate, which is already blue-tinted, so "is it
-// blue" cannot separate the box from the background. What the box does is ADD
-// blue over it: measurably bluer inside than at the far right, and bluer than
-// it is red.
-ok('CH.2 the drink box lays blue over the background where the drink is, and not at the far right',
-  Number.isFinite(box.x) && box.inside.b > box.inside.r && box.inside.b > box.outside.b + 20, JSON.stringify(box));
+// The surface is slate, so it is already blue-tinted and red is the channel
+// that moves: the gold window adds red over the background and leaves it warmer
+// than it is blue, which the bare surface at the far right never is.
+ok('CH.2 the drink box lays gold over the background where the drink is, and not at the far right',
+  Number.isFinite(box.x) && box.inside.r > box.inside.b && box.inside.r > box.outside.r + 20, JSON.stringify(box));
 
-// Food is marked at its own minute, as a NEUTRAL annotation rather than a
-// fourth series. The plot already spends amber, blue and emerald on the three
-// curves and every remaining hue collides with one of them, so food's marker
-// claims no hue and carries its identity in its form instead: alone in being
-// vertical, alone in having a tab. Probed at that tab, which is solid where
+// Food is marked at its own minute in its own blue, the colour it wears on the
+// preset and the row. Probed at the tab on the top edge, which is solid where
 // the line is dashed.
 await A.ev(`selectPresetGroup('food'); addSelectedPreset('now'); selectPresetGroup('beer')`);
 await A.waitFor(`bacChartInstance.options.plugins.timelineMarkersPlugin.meals.length === 1`);
@@ -48,10 +45,9 @@ const mealPaint = await A.ev(`(() => {
   const p = document.getElementById('bacChart').getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data;
   return { x, r: p[0], g: p[1], b: p[2] };
 })()`);
-const spread = Math.max(mealPaint.r, mealPaint.g, mealPaint.b) - Math.min(mealPaint.r, mealPaint.g, mealPaint.b);
-ok('CH.2b a meal is marked at its own minute, neutral and bright, not blue like a drink',
-  Number.isFinite(mealPaint.x) && spread <= 14 && Math.min(mealPaint.r, mealPaint.g, mealPaint.b) >= 170,
-  `${JSON.stringify(mealPaint)} channel spread ${spread}`);
+ok('CH.2b a meal is marked in blue at its own minute, not gold like a drink',
+  Number.isFinite(mealPaint.x) && mealPaint.b > mealPaint.r + 80 && mealPaint.b >= 180,
+  JSON.stringify(mealPaint));
 await A.ev(`document.querySelectorAll('.meal-row').forEach(r => removeMealRow(r.id.split('_')[1]))`);
 
 // A drink off the 5-minute sample grid (20:07) still gets its box: positions come from minutes, not label lookup.
@@ -60,7 +56,7 @@ await A.setValue(`${row(1)} .drink-start`, '20:07');
 await A.waitFor(`bacChartInstance.options.plugins.timelineMarkersPlugin.drinks.length === 2`);
 await sleep(250); // the options update before the canvas repaints
 box = await A.ev(`${probe}(1)`);
-ok('CH.3 a drink between samples is still painted at its minute', Number.isFinite(box.x) && box.inside.b > box.inside.r, JSON.stringify(box));
+ok('CH.3 a drink between samples is still painted at its minute', Number.isFinite(box.x) && box.inside.r > box.inside.b, JSON.stringify(box));
 
 // A long night: with enough alcohol the timeline passes 24 hours, so clock labels repeat. Each drink's box must still
 // sit at its own minute, in order, strictly to the right of the last.

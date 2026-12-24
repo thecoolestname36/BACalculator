@@ -345,18 +345,18 @@
   // sit on different panels, so the same declaration came out two different
   // colours. Opaque, it is the same everywhere.
   //
-  // Food's colour, and why it is violet.
+  // The two things you can log, each with one colour across all three places
+  // it appears: the preset you pick it with, its row in the list, and its mark
+  // on the chart. Alcohol is the warm gold the chart has always drawn drinking
+  // windows in; food is blue.
   //
-  // It was amber, which is the caution colour — wrong for the one thing in the
-  // model that helps. It cannot be green: that is the lower curve, the faster
-  // clearance. It cannot be grey: lighter than a drink row reads as selected or
-  // disabled, and darker is invisible against the panel. Violet is what is
-  // left, and it carries no warning.
-  //
-  // Lifted 1.7:1 over a drink row, so food has a different weight on the page
-  // as well as a different hue — fair, since logging it moves the curve. Text
-  // over it clears the floor: the label at 9:1, the line under it at 5.8:1.
-  const FOOD_SURFACE = 'bg-[#44356b]';
+  // Both surfaces are opaque. Declared translucent they render as whatever
+  // sits behind them, and the preset row and the entry list sit on different
+  // panels, so the same declaration came out two different colours. They are
+  // also lifted about equally off the panel — 1.39:1 and 1.36:1 — so neither
+  // kind of entry looks heavier than the other.
+  const DRINK_SURFACE = 'bg-[#4d3910]';
+  const FOOD_SURFACE = 'bg-[#1b3a6b]';
 
   // A meal is logged at a time, and its benefit fades as the stomach empties, so
   // each drink is credited by how long after the meal it was poured rather than
@@ -599,11 +599,13 @@
       const food = isFoodPreset(p);
       const tone = food
         ? (isSelected
-            ? { box: 'bg-violet-700 font-semibold', label: 'text-white', detail: 'text-violet-200' }
-            : { box: `${FOOD_SURFACE} hover:bg-violet-800`, label: 'text-violet-100', detail: 'text-violet-300' })
-        : (isSelected
             ? { box: 'bg-blue-700 font-semibold', label: 'text-white', detail: 'text-blue-200' }
-            : { box: 'bg-slate-900 hover:bg-slate-800/80', label: 'text-slate-100', detail: 'text-slate-400' });
+            : { box: `${FOOD_SURFACE} hover:bg-blue-800`, label: 'text-blue-100', detail: 'text-blue-300' })
+        : (isSelected
+            // Gold is a light hue, so the selected chip takes dark ink: white
+            // on amber-600 is 3.2:1, under the floor, where near-black is 6.6.
+            ? { box: 'bg-amber-600 font-semibold', label: 'text-black', detail: 'text-amber-950' }
+            : { box: `${DRINK_SURFACE} hover:bg-amber-800`, label: 'text-amber-100', detail: 'text-amber-300' });
       btn.className = `flex-1 px-1.5 py-1 text-left transition flex flex-col justify-center min-w-0 border-r border-slate-700/80 ${tone.box}`;
       btn.setAttribute('aria-pressed', String(isSelected));
 
@@ -926,7 +928,7 @@
     card._prevStartIso = baseStartDate.toISOString();
     card._prevFinishIso = finishDate.toISOString();
 
-    card.className = "drink-row relative bg-slate-900 border border-slate-700/80 rounded-xl p-3 transition shadow-sm";
+    card.className = `drink-row relative ${DRINK_SURFACE} border border-slate-700/80 rounded-xl p-3 transition shadow-sm`;
     
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
@@ -995,7 +997,7 @@
     card._prevStartIso = startDate.toISOString();
     // A drink row with a different background, and nothing else: same grid, so
     // the time column lines up down the whole list, and the same border, labels
-    // and fields, so the violet fill is the one thing saying this is food.
+    // and fields, so the blue fill is the one thing saying this is food.
     card.className = `meal-row ${FOOD_SURFACE} border border-slate-700/80 rounded-xl p-3 transition shadow-sm`;
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
@@ -1612,9 +1614,9 @@
         const volumeFactor = Math.min(1.5, drink.volumeOz / 12.0);
         const alpha = Math.min(0.18, Math.max(0.06, 0.04 + (abvRatio * 0.12) + (volumeFactor * 0.02)));
 
-        ctx.fillStyle = `rgba(59, 130, 246, ${alpha})`;        // blue-500, the drink colour
+        ctx.fillStyle = `rgba(245, 158, 11, ${alpha})`;        // amber-500, the alcohol colour
         ctx.fillRect(startX, topY, width, bottomY - topY);
-        ctx.strokeStyle = `rgba(96, 165, 250, ${Math.min(0.7, alpha * 3)})`;
+        ctx.strokeStyle = `rgba(251, 191, 36, ${Math.min(0.7, alpha * 3)})`;
         ctx.lineWidth = drink.abv >= 20 ? 1.5 : 1;
         ctx.beginPath();
         ctx.moveTo(startX, topY);
@@ -1635,7 +1637,7 @@
       mealsData.forEach((meal) => {
         const x = xOf(meal.startMinutes);
         if (!Number.isFinite(x)) return;
-        ctx.strokeStyle = 'rgba(212, 212, 216, 0.75)';          // zinc-300
+        ctx.strokeStyle = 'rgba(96, 165, 250, 0.9)';            // blue-400, the food colour
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
@@ -1643,7 +1645,7 @@
         ctx.lineTo(x, bottomY);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(228, 228, 231, 0.95)';
+        ctx.fillStyle = 'rgba(96, 165, 250, 0.95)';
         ctx.fillRect(x - 3, topY, 6, 6);
       });
       ctx.restore();
@@ -1785,7 +1787,7 @@
       note.innerHTML = `
         <button type="button" onclick="toggleDrinkFoodNote(this)" aria-expanded="false"
           aria-label="Why this drink is credited for food"
-          class="w-5 h-5 -m-0.5 rounded-full bg-violet-500/25 hover:bg-violet-500/40 text-violet-200 text-[10px] font-black leading-none flex items-center justify-center transition">i</button>`;
+          class="w-5 h-5 -m-0.5 rounded-full bg-blue-500/30 hover:bg-blue-500/45 text-blue-200 text-[10px] font-black leading-none flex items-center justify-center transition">i</button>`;
       pill.appendChild(note);
 
       // Inside its own card, over its own second field row. Anchored to the
@@ -1793,14 +1795,14 @@
       // covered the next entry's fields. Here it covers only the drink it is
       // about, and that drink's name and time stay visible above it.
       const popover = document.createElement('div');
-      popover.className = 'drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-violet-600/80 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-violet-100 shadow-xl';
+      popover.className = 'drink-food-popover hidden absolute left-2 right-2 bottom-2 z-30 rounded-lg border border-blue-600/80 bg-slate-950 px-2.5 py-2 text-[10px] leading-snug text-blue-100 shadow-xl';
       popover.innerHTML = `<b class="text-white">${escapeHtml(Math.round((1 - factor) * 100))}% less alcohol</b> reaches your blood from this drink (&times;${factor.toFixed(2)}), because you ate ${escapeHtml(name)} ${escapeHtml(gap)} before it. The credit fades to nothing over 3 hours.`;
       pill.closest('.drink-row')?.appendChild(popover);
     }
 
     panel.textContent = credited === 0
       ? 'No drink here is close enough to a meal to be credited for it: food is taken to have worn off after 3 hours.'
-      : 'Each drink is credited by how long after a meal it was poured, fading to nothing over 3 hours. Tap a drink\u2019s violet i for its own figure. The upper curve still assumes the food barely helped, because how much it helps is not something anyone can report.';
+      : 'Each drink is credited by how long after a meal it was poured, fading to nothing over 3 hours. Tap a drink\u2019s blue i for its own figure. The upper curve still assumes the food barely helped, because how much it helps is not something anyone can report.';
   }
 
   function closeDrinkFoodNotes() {
