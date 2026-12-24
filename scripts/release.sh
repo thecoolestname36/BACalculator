@@ -2,6 +2,8 @@
 # Puts the app into publish/wwwroot (as index.html), checks it, and (after a confirm) uploads it to Cloudflare Pages.
 #
 #   scripts/release.sh                      build, check, deploy to the production branch (asks first)
+#   scripts/release.sh --tag 0.2            cut release/v0.2 at HEAD first (v and release/ prefixes optional)
+#   scripts/release.sh --push               push the branch and its release tag to origin before deploying
 #   scripts/release.sh --build-only         build and check only (upload publish/wwwroot by hand)
 #   scripts/release.sh --branch preview     deploy as a preview (any branch other than the production one)
 #   scripts/release.sh --project <name>     deploy to another Pages project (default: bacalculator)
@@ -10,7 +12,10 @@
 #   scripts/release.sh --allow-untagged     deploy to production what is not a release/v* tag on main (a test build)
 #
 # Production (branch main) gets tags only: HEAD must be exactly a release/v* tag on GitHub's main, with nothing uncommitted.
-#   git tag release/v0.1 && git push origin main release/v0.1
+# The whole release in one command, once the work is committed:
+#   scripts/release.sh --tag 0.2 --push
+# or do the git side by hand and just deploy:
+#   git tag release/v0.2 && git push origin main release/v0.2 && scripts/release.sh
 #
 # Deploying needs, in your shell profile (never in the repo):
 #   CLOUDFLARE_API_TOKEN   an API token with only Account → Cloudflare Pages → Edit
@@ -25,12 +30,15 @@ SOURCE="$ROOT/alcohol_absorption_elimination_simulator.html"
 OUT="$ROOT/publish"
 WWW="$OUT/wwwroot"
 
-deploy=1 yes=0 allow_dirty=0 allow_untagged=0
+deploy=1 yes=0 allow_dirty=0 allow_untagged=0 push=0
+want_tag=""
 branch="main"
 project="bacalculator"
 while [ $# -gt 0 ]; do
   case "$1" in
     --build-only) deploy=0 ;;
+    --tag) want_tag="${2:?--tag needs a version, e.g. 0.2}"; shift ;;
+    --push) push=1 ;;
     --branch) branch="${2:?--branch needs a name}"; shift ;;
     --project) project="${2:?--project needs a name}"; shift ;;
     --yes) yes=1 ;;
@@ -55,13 +63,39 @@ else
   dirty=0
 fi
 
+# --tag: cut the release tag at HEAD. "0.2", "v0.2" and "release/v0.2" all mean release/v0.2. A tag already at HEAD is
+# left alone, so re-running after a failed deploy is harmless; one pointing elsewhere is a mistake worth stopping for.
+if [ -n "$want_tag" ]; then
+  echo "== Tag"
+  [ "$dirty" -eq 0 ] || fail "refusing to tag with uncommitted changes: the tag would not describe what is deployed"
+  normalised="${want_tag#release/}"; normalised="${normalised#v}"
+  want="release/v$normalised"
+  existing="$(git rev-parse -q --verify "refs/tags/$want" 2> /dev/null || true)"
+  if [ -n "$existing" ]; then
+    [ "$existing" = "$(git rev-parse HEAD)" ] || fail "$want already exists at $(git rev-parse --short "$existing"), not HEAD ($commit)"
+    echo "   $want is already at HEAD"
+  else
+    git tag "$want" || fail "could not create $want"
+    echo "   $want created at $commit"
+  fi
+fi
+
 # Production gets a tag on main only, unless --allow-untagged.
 tag="$(git describe --tags --exact-match --match 'release/v*' HEAD 2> /dev/null || true)"
+
+# --push: publish the branch and its tag, so the production check below finds them on GitHub. Git refuses to move a
+# tag that already exists on the remote, which is the safety we want: a released version is never quietly repointed.
+if [ "$push" -eq 1 ]; then
+  echo "== Push"
+  git push origin "$git_branch" ${tag:+"$tag"} || fail "could not push $git_branch${tag:+ and $tag} to origin"
+  echo "   pushed $git_branch${tag:+ and $tag}"
+fi
+
 if [ "$deploy" -eq 1 ] && [ "$branch" = main ] && [ "$allow_untagged" -ne 1 ]; then
   [ -n "$tag" ] || fail "HEAD ($commit) is not a release/v* tag: tag the release (or pass --allow-untagged for a test build)"
   [ "$dirty" -eq 0 ] || fail "a tagged release is built from the tag alone: commit or stash the changes"
   git fetch --quiet origin main || fail "could not fetch main from GitHub"
-  git merge-base --is-ancestor HEAD origin/main || fail "$tag is not on GitHub's main: push it first (git push origin main $tag)"
+  git merge-base --is-ancestor HEAD origin/main || fail "$tag is not on GitHub's main: push it first (--push, or git push origin main $tag)"
 fi
 
 echo "== Build"
