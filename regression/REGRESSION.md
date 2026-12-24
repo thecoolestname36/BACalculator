@@ -143,6 +143,22 @@ and the regression shipped in v0.1. Touch now reads nothing on contact and waits
 | PE.12–PE.13 | It disarms itself if the second press never comes |
 | PE.14 | No page errors |
 
+## 08-body (`browser/08-body.mjs`)
+
+The optional height input. Given one, the Widmark factor `r` is regressed on mass and height per Seidl, Jensen & Alt
+(2000) rather than taken as a constant per sex. The script writes the coefficients out independently of the page's copy.
+
+| ID | Check |
+|---|---|
+| BD.1–BD.2 | With no height, the 0.68 / 0.55 sex averages still apply |
+| BD.3–BD.4 | With a height, both sexes use the regressed `r` instead |
+| BD.5–BD.6 | Taller at the same weight peaks lower; heavier at the same height peaks lower |
+| BD.7 | An extreme build is clamped to a possible `r` — the raw regression returns −0.47 for a 650 lb 4'6" body |
+| BD.8–BD.9 | A cleared or impossible height falls back to the sex average rather than guessing |
+| BD.10 | The band still brackets the central estimate |
+| BD.11–BD.12 | The panel reports the fraction in use, and invites a height again when cleared |
+| BD.13 | No page errors |
+
 Because the app now remembers both the drink list and the presets, `open()` starts each tab from empty localStorage by
 default, so one script's leftovers cannot reappear in the next. Pass `fresh: false` where the point of the check is
 that something survived a reload — PS.5, HD.3, PE.2 and PE.11 all rely on that, and PE.11 in particular would be

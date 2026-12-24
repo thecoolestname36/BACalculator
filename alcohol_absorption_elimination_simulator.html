@@ -71,7 +71,25 @@
                 </select>
               </div>
             </div>
-            <p class="text-[10px] text-slate-400">The presets are illustrative assumptions, not individualized physiological measurements.</p>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="heightFt">Height <span class="text-slate-500 normal-case tracking-normal">(optional)</span></label>
+                <div class="flex gap-2">
+                  <div class="flex-1 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                    <input type="number" id="heightFt" step="1" min="3" max="8" placeholder="—" aria-label="Height, feet" class="bg-transparent text-xs text-white w-full focus:outline-none">
+                    <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">ft</span>
+                  </div>
+                  <div class="flex-1 flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 focus-within:border-blue-500 transition">
+                    <input type="number" id="heightIn" step="1" min="0" max="11" placeholder="—" aria-label="Height, inches" class="bg-transparent text-xs text-white w-full focus:outline-none">
+                    <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">in</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-end">
+                <p id="heightEffect" class="text-[10px] text-slate-400 leading-snug">Add your height and the model estimates how much of your body the alcohol spreads into, instead of assuming an average for your sex.</p>
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-400">Without a height the presets are illustrative assumptions, not individualized physiological measurements.</p>
           </div>
 
           <h2 class="text-sm font-bold text-white uppercase tracking-wider">Drinks consumed</h2>
@@ -402,6 +420,50 @@
     if (!body.classList.contains('hidden')) {
       loadActivePresetIntoInputs();
     }
+  }
+
+  // --- Volume of distribution ----------------------------------------------
+  // The Widmark factor r is the fraction of body mass the alcohol spreads into:
+  // essentially body water over body mass. One constant per sex has to stand in
+  // for everyone, and it is furthest out for the people whose build is least
+  // average — fat holds little water, so a heavier person's true r is lower than
+  // the constant, and the fixed value understates their peak.
+  //
+  // Given a height, r is instead regressed on mass and height per Seidl, Jensen
+  // & Alt (2000), "The calculation of blood ethanol concentrations in males and
+  // females", Int J Legal Med 114:71-77:
+  //   men    r = 0.31608 - 0.004821 x kg + 0.004632 x cm
+  //   women  r = 0.31223 - 0.006446 x kg + 0.004466 x cm
+  const SEIDL = {
+    male:   { base: 0.31608, perKg: -0.004821, perCm: 0.004632 },
+    female: { base: 0.31223, perKg: -0.006446, perCm: 0.004466 }
+  };
+  // The regression is fitted on ordinary builds; well outside that range it
+  // keeps extrapolating down to values no body can have. Clamp to a plausible
+  // span rather than trust it there.
+  const R_MIN = 0.40, R_MAX = 0.90;
+  // Height pins down the central estimate but says nothing about how far the
+  // individual sits from the regression, so the band keeps the width it has
+  // without a height (about +/-12% of the sex average) rather than pretending
+  // the uncertainty has gone.
+  const R_BAND_FRACTION = 0.12;
+  const LB_PER_KG = 0.45359237;
+
+  function widmarkRFromBody(sex, weightLb, heightCm) {
+    const c = SEIDL[sex] ?? SEIDL.male;
+    const r = c.base + c.perKg * (weightLb * LB_PER_KG) + c.perCm * heightCm;
+    return Math.min(R_MAX, Math.max(R_MIN, r));
+  }
+
+  /** The entered height in cm, or null when it is blank or not a believable height. */
+  function getHeightCm() {
+    const ft = Number.parseFloat(document.getElementById('heightFt')?.value);
+    const inches = Number.parseFloat(document.getElementById('heightIn')?.value);
+    const hasFt = Number.isFinite(ft), hasInches = Number.isFinite(inches);
+    if (!hasFt && !hasInches) return null;
+    const total = (hasFt ? ft : 0) * 12 + (hasInches ? inches : 0);
+    if (!(total >= 36 && total <= 96)) return null;
+    return total * 2.54;
   }
 
   function formatTimeHHMM(date) {
@@ -1028,9 +1090,24 @@
     // The band is a worst-case / best-case envelope, not a confidence interval: the
     // upper curve pairs the smallest distribution volume with the slowest clearance,
     // the lower curve the opposite. %BAC per hour at saturation (Vmax).
-    const rUpper = preset === 'female' ? 0.49 : 0.60;
-    const rCentral = preset === 'female' ? 0.55 : 0.68;
-    const rLower = preset === 'female' ? 0.63 : 0.76;
+    // With a height, r comes from this body; without one, from the sex average.
+    const heightCm = getHeightCm();
+    let rUpper, rCentral, rLower;
+    if (heightCm !== null) {
+      rCentral = widmarkRFromBody(preset, weight, heightCm);
+      rUpper = rCentral * (1 - R_BAND_FRACTION);
+      rLower = rCentral * (1 + R_BAND_FRACTION);
+    } else {
+      rUpper = preset === 'female' ? 0.49 : 0.60;
+      rCentral = preset === 'female' ? 0.55 : 0.68;
+      rLower = preset === 'female' ? 0.63 : 0.76;
+    }
+    const effect = document.getElementById('heightEffect');
+    if (effect) {
+      effect.textContent = heightCm === null
+        ? 'Add your height and the model estimates how much of your body the alcohol spreads into, instead of assuming an average for your sex.'
+        : `Using your build: alcohol spreads into ${(rCentral * 100).toFixed(0)}% of your body mass, against ${preset === 'female' ? '55' : '68'}% for an average ${preset === 'female' ? 'woman' : 'man'}.`;
+    }
     const vmaxUpper = 0.012;
     const vmaxCentral = 0.015;
     const vmaxLower = 0.018;
@@ -1325,6 +1402,8 @@
     loadPresets();
     document.getElementById('bodyWeight').addEventListener('input', updateCalculations);
     document.getElementById('genderFactor').addEventListener('change', updateCalculations);
+    document.getElementById('heightFt').addEventListener('input', updateCalculations);
+    document.getElementById('heightIn').addEventListener('input', updateCalculations);
     restoreDrinksFromStorage();
     updateCalculations();
   });

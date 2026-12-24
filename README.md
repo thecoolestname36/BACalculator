@@ -14,7 +14,7 @@ This simplified educational simulation cannot measure or reliably predict an ind
 ---
 
 ## ✨ Features
-* **Customizable User Profiles:** Input custom body weight (lbs) and biological sex factors.
+* **Customizable User Profiles:** Input custom body weight (lbs) and biological sex factors, plus an **optional height** that replaces the sex-average distribution volume with one regressed on your own build.
 * **Flexible Drink Logging:** Add, clone, and manage customized drinks with adjustable volume (oz), ABV (%), and active start/finish windows.
 * **The List Is Remembered:** Drinks survive a refresh, stored as absolute instants so an evening reopened after midnight keeps its times rather than replaying them against today. Anything finishing further back than the 36-hour simulation horizon is dropped on load. A **Reset** button clears the list, arming on the first press and clearing on the second.
 * **Interactive Preset Management:** Quick-select common drink presets or edit them via an integrated accordion drawer.
@@ -30,7 +30,22 @@ This simplified educational simulation cannot measure or reliably predict an ind
 ## 🧪 The model
 Ethanol mass is `oz × 29.5735 × (abv/100) × 0.789`. A drink's intake is spread uniformly between its start and finish
 times, and each minute's intake absorbs over 45 minutes along a saturating curve. Absorbed ethanol raises BAC by
-`grams / (body_mass_g × r) × 100`, the Widmark relation, with `r` taken from sex presets.
+`grams / (body_mass_g × r) × 100`, the Widmark relation.
+
+`r` is the fraction of body mass the alcohol spreads into — essentially body water over body mass. With no height
+entered it falls back to a constant per sex (0.68 / 0.55). Given a height it is regressed on mass and height instead,
+per [Seidl, Jensen & Alt (2000)](https://www.researchgate.net/publication/12132718_The_calculation_of_blood_ethanol_concentrations_in_males_and_females),
+*Int J Legal Med* 114:71–77:
+
+```
+men    r = 0.31608 − 0.004821 × kg + 0.004632 × cm
+women  r = 0.31223 − 0.006446 × kg + 0.004466 × cm
+```
+
+This matters most for the builds a single constant serves worst: fat holds little water, so a heavier person's true
+`r` is lower than the constant and the fixed value understates their peak. The regression is fitted on ordinary
+builds and keeps extrapolating past them — it returns a negative `r` for a 650 lb 4'6" body — so the result is
+clamped to 0.40–0.90.
 
 Elimination follows **Michaelis–Menten** kinetics, `rate = Vmax × BAC / (Km + BAC)`, with `Km = 0.008%`. At the BAC
 levels a session actually reaches this is almost indistinguishable from the familiar flat hourly rate, which is why
