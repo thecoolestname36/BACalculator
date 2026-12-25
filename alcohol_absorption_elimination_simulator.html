@@ -353,15 +353,15 @@
   // on the chart. Alcohol is the warm gold the chart has always drawn drinking
   // windows in; food is blue.
   //
-  // A row carries that colour as a soft glow rather than a drawn line. A
-  // filled row is a lot of colour for something you may have ten of, and a
-  // hard 1px edge reads as a box you are being shown rather than a quiet
-  // label. The card keeps its neutral hairline for definition and the colour
-  // sits just outside it, fading out — tight to the card and strongly
-  // coloured rather than a wide soft haze, which at a distance just greyed the
-  // gap between rows. Matched alphas, so neither kind of entry shouts louder.
-  const DRINK_GLOW = 'shadow-[0_0_7px_-1px_rgba(245,158,11,0.8)]';
-  const FOOD_GLOW = 'shadow-[0_0_7px_-1px_rgba(96,165,250,0.8)]';
+  // A row carries that colour as a stripe down its left edge rather than a
+  // drawn line around it. A filled row is a lot of colour for something you
+  // may have ten of, and a hard 1px edge all the way round reads as a box you
+  // are being shown rather than a quiet label. The card keeps its neutral
+  // hairline on three sides for definition; the fourth carries the colour, so
+  // it reads at a glance scrolling down the list without competing with the
+  // fields inside. Equal width, so neither kind of entry shouts louder.
+  const DRINK_ACCENT = 'border-l-4 border-l-amber-500';
+  const FOOD_ACCENT = 'border-l-4 border-l-blue-400';
 
   // A meal is logged at a time, and its benefit fades as the stomach empties, so
   // each drink is credited by how long after the meal it was poured rather than
@@ -993,7 +993,7 @@
     card._prevStartIso = baseStartDate.toISOString();
     card._prevFinishIso = finishDate.toISOString();
 
-    card.className = `drink-row relative bg-slate-900 border border-slate-700/80 rounded-xl p-3 transition ${DRINK_GLOW}`;
+    card.className = `drink-row relative bg-slate-900 border border-slate-700/80 ${DRINK_ACCENT} rounded-xl p-3 transition`;
     
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
@@ -1065,8 +1065,8 @@
     card._prevStartIso = startDate.toISOString();
     // A drink row with a different background, and nothing else: same grid, so
     // the time column lines up down the whole list, and the same border, labels
-    // and fields, so the blue glow is the one thing saying this is food.
-    card.className = `meal-row bg-slate-900 border border-slate-700/80 rounded-xl p-3 transition ${FOOD_GLOW}`;
+    // and fields, so the blue stripe is the one thing saying this is food.
+    card.className = `meal-row bg-slate-900 border border-slate-700/80 ${FOOD_ACCENT} rounded-xl p-3 transition`;
     card.innerHTML = `
       <div class="grid grid-cols-12 gap-2 items-center">
         <div class="col-span-10 space-y-1.5">
