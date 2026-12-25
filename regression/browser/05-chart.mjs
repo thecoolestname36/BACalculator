@@ -132,6 +132,36 @@ ok('CH.8 a horizontal drag scrubs the curve and the legend follows',
 const mouse = await A.ev(`window.__gesture({ index: ${mid + 20}, pointerType: 'mouse' })`);
 ok('CH.9 a mouse press reads the point immediately', mouse.onDown !== mouse.before && mouse.onDown === mouse.after, JSON.stringify(mouse));
 
+// The 0.01% floor: a wash from the x-axis up to the threshold, painted once
+// per frame rather than left for the curves to imply by crawling toward it. A
+// fresh tab with exactly one drink, so the probe x (well before that drink
+// starts) is guaranteed free of any drink/meal shading — the only thing that
+// can paint at that height is the floor itself. The canvas is otherwise
+// transparent (alpha 0) wherever nothing is drawn, so a lit pixel is
+// unambiguous.
+const F = await open({ init: 'localStorage.clear()', chart: true });
+await F.click('#addDrinkNowBtn');
+await F.waitFor(`bacChartInstance && bacChartInstance.data.labels.length > 0`);
+const floor = await F.ev(`(() => {
+  const ys = bacChartInstance.scales.y;
+  const area = bacChartInstance.chartArea;
+  const yFloor = ys.getPixelForValue(BAC_CLEAR_THRESHOLD);
+  const yBottom = ys.getPixelForValue(ys.min);
+  const yInside = Math.round((yFloor + yBottom) / 2);
+  const yOutside = Math.max(area.top + 2, Math.round(yFloor) - 20);
+  const x = Math.round(area.left + 8);
+  const px = (xx, yy) => [...document.getElementById('bacChart').getContext('2d').getImageData(xx, yy, 1, 1).data];
+  return { yFloor, top: area.top, bottom: area.bottom, inside: px(x, yInside), outside: px(x, yOutside) };
+})()`);
+ok('CH.9b the 0.01% floor sits inside the plotted range',
+  floor.yFloor > floor.top && floor.yFloor < floor.bottom, JSON.stringify(floor));
+ok('CH.9c the band below the floor is painted; just above it, nothing is',
+  floor.inside[3] > 0 && floor.outside[3] === 0, JSON.stringify(floor));
+const floorErrs = F.errors();
+ok('CH.9d no page errors on the floor check tab', floorErrs.length === 0, floorErrs.join(' | '));
+await F.ev(`localStorage.clear()`);
+await F.close();
+
 const errs = A.errors();
 ok('CH.10 no page errors', errs.length === 0, errs.join(' | '));
 

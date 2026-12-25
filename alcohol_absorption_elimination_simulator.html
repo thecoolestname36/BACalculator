@@ -1799,6 +1799,45 @@
     }
   };
 
+  /**
+   * The model's own floor, drawn rather than only stated. Every curve ends by
+   * crawling into 0.01% without ever touching it — Michaelis-Menten approaches
+   * zero asymptotically, so a true-zero time is not a number this model has.
+   * Without a mark here that long flat approach reads as an error: a line that
+   * should reach the axis and does not. The gutter says the strip below the
+   * threshold is where the model calls it clear, so the curve stopping short
+   * of the x-axis is the answer, not a bug in it. A flat tint rather than a
+   * drawn line at its top edge: the band itself is the signal, and a line
+   * would read as a fourth threshold alongside the three curves' own.
+   */
+  const clearFloorPlugin = {
+    id: 'clearFloorPlugin',
+    // After the drink/meal windows (beforeDraw) so their colour is never
+    // muddied by this wash, and before the curves themselves so the band
+    // reads as part of the plot, not another series drawn over them.
+    beforeDatasetsDraw(chart) {
+      const yScale = chart.scales.y;
+      const threshold = BAC_CLEAR_THRESHOLD;
+      if (!(threshold > yScale.min) || threshold > yScale.max) return;
+
+      const { left, right } = chart.chartArea;
+      const yFloor = yScale.getPixelForValue(threshold);
+      const yBottom = yScale.getPixelForValue(yScale.min);
+      const ctx = chart.ctx;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.09)';
+      ctx.fillRect(left, yFloor, right - left, yBottom - yFloor);
+
+      ctx.font = '9px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`< ${threshold.toFixed(2)}%`, right - 4, yFloor + 3);
+      ctx.restore();
+    }
+  };
+
   function renderClearRangePodContent() {
     const centralEl = document.getElementById('metricClearCentral');
     const boundsEl = document.getElementById('metricClearBounds');
@@ -2144,7 +2183,7 @@
           }
         ]
       },
-      plugins: [timelineMarkersPlugin, verticalLinePlugin],
+      plugins: [timelineMarkersPlugin, clearFloorPlugin, verticalLinePlugin],
       options: {
         responsive: true,
         maintainAspectRatio: false,
