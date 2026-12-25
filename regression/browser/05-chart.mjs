@@ -151,12 +151,27 @@ const floor = await F.ev(`(() => {
   const yOutside = Math.max(area.top + 2, Math.round(yFloor) - 20);
   const x = Math.round(area.left + 8);
   const px = (xx, yy) => [...document.getElementById('bacChart').getContext('2d').getImageData(xx, yy, 1, 1).data];
-  return { yFloor, top: area.top, bottom: area.bottom, inside: px(x, yInside), outside: px(x, yOutside) };
+  const collidingTick = ys.ticks.some(t => Math.abs(t.value - BAC_CLEAR_THRESHOLD) < 1e-6);
+  const hatch = px(Math.round(area.left - 4), Math.round(yFloor));
+  const labels = ys.ticks.map(t => Number(t.value).toFixed(2));
+  return { yFloor, top: area.top, bottom: area.bottom, inside: px(x, yInside), outside: px(x, yOutside),
+    collidingTick, hatch, labels };
 })()`);
 ok('CH.9b the 0.01% floor sits inside the plotted range',
   floor.yFloor > floor.top && floor.yFloor < floor.bottom, JSON.stringify(floor));
 ok('CH.9c the band below the floor is painted; just above it, nothing is',
   floor.inside[3] > 0 && floor.outside[3] === 0, JSON.stringify(floor));
+// The axis mark is the only one at 0.01%: no auto tick left sitting behind it,
+// and a hatch actually painted in the margin, left of the plot area, where no
+// auto tick ever draws.
+ok('CH.9e the axis’s own ticks have nothing left at 0.01%', !floor.collidingTick, JSON.stringify(floor));
+ok('CH.9f the floor’s hatch is painted in the axis margin', floor.hatch[3] > 0, JSON.stringify(floor));
+// On a short session the axis used to pick a step (0.005) too fine for its own
+// two-decimal label, so adjacent ticks rounded to the same text (0.04%, 0.04%,
+// 0.03%, 0.03%...). niceYAxisStep is what fixed it: every label on the axis
+// must read as its own number.
+ok('CH.9g no two y-axis labels on a short session read the same',
+  new Set(floor.labels).size === floor.labels.length, JSON.stringify(floor.labels));
 const floorErrs = F.errors();
 ok('CH.9d no page errors on the floor check tab', floorErrs.length === 0, floorErrs.join(' | '));
 await F.ev(`localStorage.clear()`);

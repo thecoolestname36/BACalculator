@@ -1809,6 +1809,12 @@
    * of the x-axis is the answer, not a bug in it. A flat tint rather than a
    * drawn line at its top edge: the band itself is the signal, and a line
    * would read as a fourth threshold alongside the three curves' own.
+   *
+   * The value is marked on the axis itself rather than written across the
+   * plot, and always at the threshold rather than wherever the axis's own
+   * "nice" step happens to fall — the y-scale's afterBuildTicks drops any
+   * auto tick that lands on this same value, so the hatch and label drawn
+   * here are the one mark at 0.01%, not a second one next to the axis's own.
    */
   const clearFloorPlugin = {
     id: 'clearFloorPlugin',
@@ -1829,11 +1835,22 @@
       ctx.fillStyle = 'rgba(148, 163, 184, 0.09)';
       ctx.fillRect(left, yFloor, right - left, yBottom - yFloor);
 
-      ctx.font = '9px Inter, sans-serif';
-      ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+      // A hatch into the axis's own margin, in the same place a regular tick
+      // would put one, and the label in the regular ticks' own font and
+      // colour — it reads as part of the axis, not a callout over the chart.
+      const hatchLen = 8;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(left - hatchLen, yFloor);
+      ctx.lineTo(left, yFloor);
+      ctx.stroke();
+
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillStyle = '#94a3b8';
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'top';
-      ctx.fillText(`< ${threshold.toFixed(2)}%`, right - 4, yFloor + 3);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${threshold.toFixed(2)}%`, left - hatchLen - 4, yFloor);
       ctx.restore();
     }
   };
@@ -2131,6 +2148,19 @@
     });
   }
 
+  // A step picked from a fixed set rather than Chart.js's own "nice number"
+  // algorithm, which sizes its step to the pixel height available, not to
+  // what a two-decimal label can show. On a small session it chose 0.005,
+  // which put ticks at 0.005 and 0.015, 0.025 and 0.03, 0.035 and 0.04 — pairs
+  // that toFixed(2) cannot tell apart, so the axis read 0.04%, 0.04%, 0.03%,
+  // 0.03%... Every step here divides evenly into cents, so no two ticks on it
+  // can ever round to the same two-decimal string.
+  const Y_AXIS_STEPS = [0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5];
+  function niceYAxisStep(max) {
+    const target = max / 6;
+    return Y_AXIS_STEPS.find(step => step >= target) ?? Y_AXIS_STEPS[Y_AXIS_STEPS.length - 1];
+  }
+
   function renderChart({ labels, upperData, centralData, lowerData, centralSamples = [], peakHighBound = null, peakCentral = null, peakLowBound = null, drinks = [], meals = [], timelineStart = 0 }) {
     const canvas = document.getElementById('bacChart');
     if (!canvas || typeof Chart === 'undefined') return;
@@ -2219,7 +2249,16 @@
             ticks: {
               color: '#94a3b8',
               font: { family: 'Inter', size: 10 },
+              stepSize: niceYAxisStep(Math.max(0.04, (peakHighBound || 0) * 1.2)),
               callback: value => Number(value).toFixed(2) + '%'
+            },
+            // The floor gets its own mark drawn by clearFloorPlugin, always at
+            // the threshold rather than wherever the axis's own "nice" step
+            // happens to land. Dropping any auto tick that lands on the same
+            // value here keeps that mark the only one, rather than a second
+            // "0.01%" the axis drew for its own reasons sitting right behind it.
+            afterBuildTicks: axis => {
+              axis.ticks = axis.ticks.filter(t => Math.abs(t.value - BAC_CLEAR_THRESHOLD) > 1e-6);
             }
           }
         }
