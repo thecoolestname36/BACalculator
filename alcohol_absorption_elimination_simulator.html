@@ -2407,6 +2407,17 @@
     restoreMealsFromStorage();
     restoreDrinksFromStorage();
     updateCalculations();
+
+    // A phone can discard a backgrounded tab's canvas bitmap under memory
+    // pressure while leaving the page itself, and Chart.js's instance, alive —
+    // so the graph comes back blank until something happens to redraw it.
+    // Nothing was redrawing it, since nothing else here runs on a timer.
+    // Recalculating on return repaints the chart and also catches up the
+    // "now" marker and time estimates, which would otherwise still reflect
+    // whatever moment the tab went to the background.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') updateCalculations();
+    });
   });
 </script>
 </body>

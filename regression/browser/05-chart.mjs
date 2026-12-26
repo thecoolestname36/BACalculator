@@ -174,6 +174,41 @@ ok('CH.9g no two y-axis labels on a short session read the same',
   new Set(floor.labels).size === floor.labels.length, JSON.stringify(floor.labels));
 const floorErrs = F.errors();
 ok('CH.9d no page errors on the floor check tab', floorErrs.length === 0, floorErrs.join(' | '));
+
+// A phone can discard a backgrounded tab's canvas bitmap under memory
+// pressure while the page, and Chart.js's own instance, stay alive — so the
+// chart comes back blank until something redraws it. clearRect stands in for
+// that bitmap loss; the visibilitychange listener is what is supposed to
+// notice the return and recalculate.
+const chartId = await F.ev(`bacChartInstance.id`);
+await F.ev(`(() => { const c = document.getElementById('bacChart'); c.getContext('2d').clearRect(0, 0, c.width, c.height); return true; })()`);
+const blanked = await F.ev(`(() => {
+  const area = bacChartInstance.chartArea;
+  return [...document.getElementById('bacChart').getContext('2d')
+    .getImageData(Math.round(area.left + 8), Math.round((area.top + area.bottom) / 2), 1, 1).data];
+})()`);
+ok('CH.11a the simulated bitmap loss actually blanked the canvas', blanked[3] === 0, JSON.stringify(blanked));
+await F.ev(`(() => {
+  Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  return true;
+})()`);
+await F.waitFor(`bacChartInstance && bacChartInstance.id !== ${chartId}`);
+await sleep(300); // the redrawn chart paints on its own next frame, not synchronously with the dispatch
+const repainted = await F.ev(`(() => {
+  const ys = bacChartInstance.scales.y;
+  const area = bacChartInstance.chartArea;
+  const yInside = Math.round((ys.getPixelForValue(BAC_CLEAR_THRESHOLD) + ys.getPixelForValue(ys.min)) / 2);
+  return [...document.getElementById('bacChart').getContext('2d')
+    .getImageData(Math.round(area.left + 8), yInside, 1, 1).data];
+})()`);
+ok('CH.11b coming back to the foreground redraws the chart onto the blanked canvas',
+  repainted[3] > 0, JSON.stringify(repainted));
+const visErrs = F.errors();
+ok('CH.11c no page errors after the simulated background/foreground cycle', visErrs.length === 0, visErrs.join(' | '));
+
 await F.ev(`localStorage.clear()`);
 await F.close();
 
