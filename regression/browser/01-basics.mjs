@@ -12,8 +12,24 @@ ok('BS.3 the disclaimer is shown', /NOT FOR MEDICAL, LEGAL, OR DRIVING DECISIONS
 ok('BS.4 the manifest link carries the injected manifest', /^data:application\/manifest\+json,/.test(await A.ev(`document.getElementById('dynamicManifest').getAttribute('href') ?? ''`)));
 ok('BS.5 no service worker is registered', await A.ev(`'serviceWorker' in navigator ? navigator.serviceWorker.getRegistrations().then(r=>r.length) : 0`) === 0);
 ok('BS.6 the legend starts at 0.000%', await A.ev(`['legendValUpper','legendValCentral','legendValLower'].every(i=>document.getElementById(i).textContent==='0.000%')`));
+
+// The disclaimer starts expanded, shrinks to a pill past a small scroll, and a
+// tap on the pill re-expands it and holds it open even while still scrolled.
+ok('BS.7 the disclaimer starts expanded, not collapsed',
+  await A.ev(`!document.getElementById('disclaimerShell').classList.contains('collapsed')`));
+await A.ev(`window.scrollTo(0, 400)`);
+await A.waitFor(`document.getElementById('disclaimerShell').classList.contains('collapsed')`, 3000);
+ok('BS.8 scrolling down collapses the disclaimer to a pill',
+  await A.ev(`document.getElementById('disclaimerShell').classList.contains('collapsed')`));
+await A.ev(`document.getElementById('disclaimerMiniBtn').click()`);
+ok('BS.9 tapping the pill re-expands the disclaimer',
+  await A.ev(`!document.getElementById('disclaimerShell').classList.contains('collapsed')`));
+await A.ev(`window.scrollTo(0, 0)`);
+ok('BS.10 scrolling back to the top expands the disclaimer too',
+  await A.ev(`!document.getElementById('disclaimerShell').classList.contains('collapsed')`));
+
 const errs = A.errors();
-ok('BS.7 no page errors', errs.length === 0, errs.join(' | '));
+ok('BS.11 no page errors', errs.length === 0, errs.join(' | '));
 
 await A.close();
 done();
