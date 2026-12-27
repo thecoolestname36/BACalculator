@@ -35,48 +35,47 @@
       display: none;
       appearance: none;
     }
-    /* The disclaimer's two states cross-fade and swap height via grid-template-rows
-       (animatable, unlike height/max-height against auto-sized content). Only one
-       is ever on screen; collapsed toggles which. */
-    #disclaimerFull, #disclaimerMini {
-      display: grid;
-      transition: grid-template-rows 0.28s ease, opacity 0.2s ease;
+    /* The pill is a separate fixed element, not a resized sticky one: it only ever
+       animates transform/opacity, which the compositor handles without laying the
+       page out again, so it stays smooth while the page is actively scrolling. */
+    #disclaimerPill {
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      transform: translateY(-100%);
+      opacity: 0;
     }
-    #disclaimerFull > div, #disclaimerMini > div { overflow: hidden; }
-    #disclaimerFull { grid-template-rows: 1fr; opacity: 1; }
-    #disclaimerMini { grid-template-rows: 0fr; opacity: 0; transition-delay: 0s, 0s; }
-    #disclaimerShell.collapsed #disclaimerFull { grid-template-rows: 0fr; opacity: 0; }
-    #disclaimerShell.collapsed #disclaimerMini { grid-template-rows: 1fr; opacity: 1; transition-delay: 0s, 0.05s; }
+    #disclaimerPill.shown {
+      transform: translateY(0);
+      opacity: 1;
+    }
   </style>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen py-6 px-3 sm:px-6 lg:px-8">
 
-  <!-- Disclaimer: sticky at the top of the viewport. Pinning it in full size would
-       permanently spend a sixth of a phone screen on a warning most sessions only
-       need to read once, so past a small scroll it shrinks to a one-line pill;
-       scrolling back to the top, or tapping the pill, brings the full text back. -->
-  <header id="disclaimerShell" class="-mx-3 sm:-mx-6 lg:-mx-8 -mt-6 mb-6 sticky top-0 z-50 bg-slate-900/95 backdrop-blur border-b border-slate-800">
+  <!-- Pill: fixed, hidden until the full disclaimer below scrolls out of view
+       (see initStickyDisclaimer). A tap scrolls back up to the full banner,
+       which is also what makes the pill hide again, so there's no separate
+       "pinned open" state to get stuck in: scrolling down from anywhere always
+       shows the pill, scrolling up to the banner always hides it. -->
+  <div id="disclaimerPill" class="fixed top-0 inset-x-0 z-50 bg-slate-900 border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-      <div id="disclaimerFull">
-        <div class="py-4 text-center text-yellow-300 text-sm sm:text-base max-w-4xl mx-auto">
-          <b>NOT FOR MEDICAL, LEGAL, OR DRIVING DECISIONS.</b>
-          This simplified simulation cannot measure or reliably predict an individual's actual BAC, impairment, or time to become safe to drive. Do not use its output to decide whether to drive. If you've been drinking, use a sober ride.
-        </div>
-      </div>
-      <div id="disclaimerMini">
-        <div>
-          <button id="disclaimerMiniBtn" type="button" aria-expanded="false"
-            class="w-full flex items-center justify-center gap-2 py-2 text-yellow-300 text-xs sm:text-sm font-medium">
-            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <span>Not for medical, legal, or driving decisions</span>
-            <svg id="disclaimerChevron" class="w-3.5 h-3.5 shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-        </div>
-      </div>
+      <button id="disclaimerPillBtn" type="button"
+        class="w-full flex items-center justify-center gap-2 py-2 text-yellow-300 text-xs sm:text-sm font-medium">
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>Not for medical, legal, or driving decisions</span>
+        <svg class="w-3.5 h-3.5 shrink-0 rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
     </div>
-  </header>
+  </div>
 
   <div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <header id="disclaimerFull" class="text-center space-y-3">
+      <div class="max-w-4xl mx-auto text-yellow-300 text-sm sm:text-base">
+        <b>NOT FOR MEDICAL, LEGAL, OR DRIVING DECISIONS.</b>
+        This simplified simulation cannot measure or reliably predict an individual's actual BAC, impairment, or time to become safe to drive. Do not use its output to decide whether to drive. If you've been drinking, use a sober ride.
+      </div>
+    </header>
 
     <!-- Main Content Layout -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -326,43 +325,27 @@
     // never registered. Offline support requires shipping a real sw.js.
   })();
 
-  // --- Sticky disclaimer: shrinks to a pill past a small scroll, expands again
-  // at the top of the page or on a tap. See the CSS above for how the two
-  // states cross-fade; this just decides which one is current. ---
+  // --- Sticky disclaimer: a fixed pill appears once the full banner has
+  // scrolled completely out of view, and goes away once it is back. Driven by
+  // IntersectionObserver rather than a scroll handler, so nothing runs on the
+  // main thread while the page is actively scrolling (the earlier
+  // scroll-handler version, which also resized a sticky element every frame,
+  // was the jumpy one). ---
   (function initStickyDisclaimer() {
-    const shell = document.getElementById('disclaimerShell');
-    const miniBtn = document.getElementById('disclaimerMiniBtn');
-    const chevron = document.getElementById('disclaimerChevron');
-    if (!shell || !miniBtn || !chevron) return;
+    const full = document.getElementById('disclaimerFull');
+    const pill = document.getElementById('disclaimerPill');
+    const pillBtn = document.getElementById('disclaimerPillBtn');
+    if (!full || !pill || !pillBtn || typeof IntersectionObserver === 'undefined') return;
 
-    const COLLAPSE_AT = 48; // px scrolled before the full text gives way to the pill
-    let pinnedOpen = false; // true after a tap on the pill, until back at the top or scrolling again
-    let collapsed = false;
+    new IntersectionObserver(
+      ([entry]) => pill.classList.toggle('shown', !entry.isIntersecting),
+      { threshold: 0 }
+    ).observe(full);
 
-    function setCollapsed(next) {
-      if (next === collapsed) return;
-      collapsed = next;
-      shell.classList.toggle('collapsed', collapsed);
-      miniBtn.setAttribute('aria-expanded', String(!collapsed));
-      chevron.style.transform = collapsed ? 'rotate(0deg)' : 'rotate(180deg)';
-    }
-
-    function onScroll() {
-      const y = window.scrollY || document.documentElement.scrollTop;
-      if (y <= COLLAPSE_AT) { pinnedOpen = false; setCollapsed(false); return; }
-      if (!pinnedOpen) setCollapsed(true);
-    }
-
-    let ticking = false;
-    window.addEventListener('scroll', () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => { onScroll(); ticking = false; });
-    }, { passive: true });
-
-    // A tap re-opens the full text and holds it open, so reading it again
-    // doesn't require scrolling all the way back to the top first.
-    miniBtn.addEventListener('click', () => { pinnedOpen = true; setCollapsed(false); });
+    // Scrolling back up to the banner is also what hides the pill again (the
+    // observer above does that), so there is no separate "expanded" state to
+    // get stuck in: scrolling down from here always shows the pill again.
+    pillBtn.addEventListener('click', () => full.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   })();
 
   // --- Simulator Core Application Logic ---
