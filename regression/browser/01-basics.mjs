@@ -6,8 +6,8 @@ await closeAll();
 const A = await open();
 
 ok('BS.1 no drink rows on load', await A.ev(`document.querySelectorAll('.drink-row').length`) === 0);
-const pods = await A.ev(`['metricClearCentral','metricPeakCentral','metricStandardDrinks'].map(i=>document.getElementById(i).textContent.trim()).join('|')`);
-ok('BS.2 pods start empty: clear —, peak —, 0.0 Std Drinks', pods === '—|—|0.0 Std Drinks', pods);
+const pods = await A.ev(`['metricClearCentral','metricPeakCentral','metricStandardDrinks','metricTotalGrams'].map(i=>document.getElementById(i).textContent.trim()).join('|')`);
+ok('BS.2 pods start empty: clear —, peak —, 0.0 Std Drinks, (0g)', pods === '—|—|0.0 Std Drinks|(0g)', pods);
 ok('BS.3 the disclaimer is shown', /NOT FOR MEDICAL, LEGAL, OR DRIVING DECISIONS/.test(await A.text()));
 ok('BS.4 the manifest link carries the injected manifest', /^data:application\/manifest\+json,/.test(await A.ev(`document.getElementById('dynamicManifest').getAttribute('href') ?? ''`)));
 ok('BS.5 no service worker is registered', await A.ev(`'serviceWorker' in navigator ? navigator.serviceWorker.getRegistrations().then(r=>r.length) : 0`) === 0);

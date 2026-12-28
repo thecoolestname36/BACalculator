@@ -223,6 +223,12 @@ await A.click('#planDrinkBtn');
 await A.setValue(`${row(1)} .drink-vol`, '12');
 await A.setValue(`${row(1)} .drink-abv`, '5');
 ok('MA.22 two identical drinks double the standard drinks', await A.ev(`document.getElementById('metricStandardDrinks').textContent`) === '2.0 Std Drinks');
+// The grams line used to be a static "(14g)" left over from the first commit —
+// STANDARD_DRINK_GRAMS' own value, not the total — so it never moved with the
+// drinks at all. Two beers should read close to 28g, not the unchanging 14g.
+const gramsText = await A.ev(`document.getElementById('metricTotalGrams').textContent`);
+ok('MA.22b and the grams beside it total both drinks, not the stuck "(14g)" it used to show',
+  gramsText === `(${Math.round(2 * beerG)}g)` && gramsText !== '(14g)', gramsText);
 
 const errs = A.errors();
 ok('MA.23 no page errors during the math checks', errs.length === 0, errs.join(' | '));

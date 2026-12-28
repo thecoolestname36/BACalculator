@@ -243,7 +243,7 @@
               <span class="text-[9px] sm:text-[10px] text-blue-300 font-extrabold uppercase tracking-widest text-left sm:text-center">Total Volume</span>
               <div class="flex sm:block items-center gap-1.5 mt-0.5 sm:mt-1.5 text-right sm:text-center">
                 <span id="metricStandardDrinks" class="block text-[11px] sm:text-xs font-black text-blue-400 tracking-tight leading-tight">0.0 Std Drinks</span>
-                <span class="block text-[9px] sm:text-[10px] font-bold text-slate-400 tracking-tight">(14g)</span>
+                <span id="metricTotalGrams" class="block text-[9px] sm:text-[10px] font-bold text-slate-400 tracking-tight">(0g)</span>
               </div>
             </div>
           </div>
@@ -2143,6 +2143,7 @@
 
     if (hasError || drinks.length === 0 || !weightUsable) {
       document.getElementById('metricStandardDrinks').textContent = '0.0 Std Drinks';
+      document.getElementById('metricTotalGrams').textContent = '(0g)';
       document.getElementById('metricPeakCentral').textContent = '—';
       document.getElementById('metricPeakBounds').textContent = '—';
       lastCalculatedClearData = { hasResult: false };
@@ -2154,6 +2155,10 @@
 
     const totalEthanolGrams = drinks.reduce((sum, drink) => sum + drink.ethanolGrams, 0);
     document.getElementById('metricStandardDrinks').textContent = `${(totalEthanolGrams / STANDARD_DRINK_GRAMS).toFixed(1)} Std Drinks`;
+    // The pod's second line was a static "(14g)" (STANDARD_DRINK_GRAMS' own value,
+    // not the total) from the very first commit, so it never matched what was
+    // actually poured — e.g. 5 standard drinks showing "(14g)" instead of ~70g.
+    document.getElementById('metricTotalGrams').textContent = `(${Math.round(totalEthanolGrams)}g)`;
 
     const firstStart = Math.min(...drinks.map(d => d.startMinutes));
     const lastFinish = Math.max(...drinks.map(d => d.finishMinutes));
@@ -2520,7 +2525,24 @@
     // "now" marker and time estimates, which would otherwise still reflect
     // whatever moment the tab went to the background.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') updateCalculations();
+      if (document.visibilityState !== 'visible') return;
+      // Seen once in the field after a long background: the chart came back
+      // with its drawn content shrunk into a corner of an otherwise
+      // correctly sized canvas, and only a full page reload fixed it —
+      // destroying and recreating the Chart.js instance below did not. A
+      // reload's one relevant difference is a brand new <canvas> element
+      // with a fresh backing store, so that is what this does without
+      // reloading the page: replace the element itself, which renderChart
+      // below always looks up fresh anyway, rather than hand its possibly
+      // still-corrupted context to the next Chart.js instance.
+      const oldCanvas = document.getElementById('bacChart');
+      if (oldCanvas) {
+        const hadFocus = document.activeElement === oldCanvas;
+        const freshCanvas = oldCanvas.cloneNode(false);
+        oldCanvas.replaceWith(freshCanvas);
+        if (hadFocus) freshCanvas.focus({ preventScroll: true });
+      }
+      updateCalculations();
     });
   });
 </script>

@@ -181,6 +181,9 @@ ok('CH.9d no page errors on the floor check tab', floorErrs.length === 0, floorE
 // that bitmap loss; the visibilitychange listener is what is supposed to
 // notice the return and recalculate.
 const chartId = await F.ev(`bacChartInstance.id`);
+// A JS property rather than an attribute: cloneNode copies attributes, so only
+// a property proves whether the element itself was replaced versus reused.
+await F.ev(`(() => { document.getElementById('bacChart').__beforeBackground = true; document.getElementById('bacChart').focus({ preventScroll: true }); return true; })()`);
 await F.ev(`(() => { const c = document.getElementById('bacChart'); c.getContext('2d').clearRect(0, 0, c.width, c.height); return true; })()`);
 const blanked = await F.ev(`(() => {
   const area = bacChartInstance.chartArea;
@@ -206,6 +209,22 @@ const repainted = await F.ev(`(() => {
 })()`);
 ok('CH.11b coming back to the foreground redraws the chart onto the blanked canvas',
   repainted[3] > 0, JSON.stringify(repainted));
+// Seen once in the field: the chart came back from a long background with its
+// drawn content shrunk into a corner of an otherwise correctly sized canvas,
+// and only a full page reload (not just rebuilding the Chart.js instance)
+// fixed it. The fix replaces the <canvas> element itself on return, so the
+// next chart gets a brand new backing store rather than the old element's —
+// this is what actually distinguishes it from a reload; a passing CH.11b
+// alone would not catch a regression back to reusing the old element.
+const afterReturn = await F.ev(`(() => {
+  const c = document.getElementById('bacChart');
+  return { replaced: c.__beforeBackground !== true, tabindex: c.getAttribute('tabindex'), focused: document.activeElement === c };
+})()`);
+ok('CH.11d the canvas element itself is replaced on return, not just repainted', afterReturn.replaced, JSON.stringify(afterReturn));
+ok('CH.11e the replacement keeps the attributes the chart depends on (tabindex for keyboard scrubbing)',
+  afterReturn.tabindex === '0', JSON.stringify(afterReturn));
+ok('CH.11f focus moves to the replacement when the old canvas had it, so a keyboard user is not dropped',
+  afterReturn.focused, JSON.stringify(afterReturn));
 const visErrs = F.errors();
 ok('CH.11c no page errors after the simulated background/foreground cycle', visErrs.length === 0, visErrs.join(' | '));
 
