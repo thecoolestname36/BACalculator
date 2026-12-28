@@ -14,8 +14,8 @@ await A.click('#addDrinkNowBtn');
 const added = await A.ev(`(r => [r.querySelector('.drink-name').value, r.querySelector('.drink-vol').value, r.querySelector('.drink-abv').value].join('|'))(document.querySelector('${row(0)}'))`);
 ok('PS.2 Add now adds the selected preset (Wine, 5 oz, 12%)', added === 'Wine|5|12', added);
 
-// Live edit: the button, the storage and the next drink all follow.
-await A.ev(`togglePresetAccordion()`);
+// Live edit: the button, the storage and the next drink all follow. The editor
+// is open already — PS.16 covers that — so nothing has to open it first.
 await A.setValue('#editPresetLabel', 'Port');
 await A.setValue('#editPresetVolume', '3');
 await A.setValue('#editPresetAbv', '20');
@@ -45,7 +45,7 @@ ok('PS.7b a saved set is used as-is, with no food preset added to it',
 // A preset can be switched to food, and then the same Add now button logs food.
 await A.close();
 A = await open();
-await A.ev(`selectPresetGroup('wine'); togglePresetAccordion()`);
+await A.ev(`selectPresetGroup('wine')`);
 await A.setValue('#editPresetKind', 'food');
 await A.setValue('#editPresetLabel', 'Burrito');
 await A.setValue('#editPresetSize', 'snack');
@@ -104,6 +104,33 @@ await A.close();
 A = await open({ init: `localStorage.setItem('bac_simulator_selected_preset', 'no_such_preset')` });
 ok('PS.14 a selection naming a preset that is gone falls back to the first',
   (await A.ev(`selectedPresetKey`)) === 'beer', await A.ev(`selectedPresetKey`));
+
+// The editor's own open/closed state is part of the setup as well. A new user
+// gets it open — the first thing to do here is say what you actually drink —
+// and collapsing it is a preference that comes back on the next visit.
+await A.close();
+A = await open();
+const editorOpen = () => A.ev(`!document.getElementById('presetAccordionBody').classList.contains('hidden')`);
+const chevronOpen = () => A.ev(`document.getElementById('presetAccordionChevron').classList.contains('rotate-45')`);
+ok('PS.16 the preset editor starts open for a new user', await editorOpen());
+ok('PS.16b and the button shows that state, so the markup and the script agree', await chevronOpen());
+await A.ev(`togglePresetAccordion()`);
+ok('PS.17 collapsing it closes the form and records the choice',
+  !(await editorOpen()) && !(await chevronOpen())
+  && (await A.ev(`localStorage.getItem('bac_simulator_preset_form_open')`)) === '0',
+  await A.ev(`localStorage.getItem('bac_simulator_preset_form_open')`));
+await A.close();
+A = await open({ fresh: false }); // the point of PS.18 is that the collapse survived
+ok('PS.18 a returning user finds it collapsed, as they left it',
+  !(await editorOpen()) && !(await chevronOpen()));
+await A.ev(`togglePresetAccordion()`);
+await A.close();
+A = await open({ fresh: false });
+ok('PS.19 and expanding it again is remembered the same way',
+  (await editorOpen()) && (await chevronOpen()));
+await A.close();
+A = await open({ init: `localStorage.setItem('bac_simulator_preset_form_open', 'rubbish')` });
+ok('PS.20 a junk stored state leaves the editor open rather than stuck shut', await editorOpen());
 
 const errs = A.errors();
 ok('PS.15 no page errors', errs.length === 0, errs.join(' | '));

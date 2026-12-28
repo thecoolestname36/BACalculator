@@ -155,10 +155,11 @@
             <div class="flex items-stretch bg-slate-900 h-[52px]">
               <div id="presetsButtonGroup" class="flex-1 flex items-stretch min-w-0"></div>
               <button type="button" onclick="togglePresetAccordion()" class="w-12 bg-slate-800 hover:bg-blue-600/20 text-slate-300 hover:text-blue-400 flex items-center justify-center transition border-l border-slate-700/80 shrink-0" title="Edit preset configuration">
-                <svg id="presetAccordionChevron" class="w-4 h-4 transform transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                <svg id="presetAccordionChevron" class="w-4 h-4 transform transition-transform duration-300 rotate-45" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
               </button>
             </div>
-            <div id="presetAccordionBody" class="p-3.5 space-y-3 bg-slate-950/60 border-t border-slate-800 hidden">
+            <!-- Ships expanded: restorePresetAccordion collapses it when the user left it that way. -->
+            <div id="presetAccordionBody" class="p-3.5 space-y-3 bg-slate-950/60 border-t border-slate-800">
               <div class="grid grid-cols-12 gap-2">
                 <div class="col-span-6">
                   <label class="block text-[10px] font-semibold text-slate-300 uppercase tracking-wider mb-1" for="editPresetLabel">Name</label>
@@ -477,8 +478,34 @@
   const ELIMINATION_SUBSTEPS = 10;  // sub-minute steps: the rate law is non-linear
   // "Clear" is a threshold, not true zero: a Michaelis-Menten curve approaches zero
   // asymptotically and never arrives, so a true-zero time is not a knowable number.
-  // 0.01% is below every legal limit and near the practical floor of evidential
-  // breath and blood instruments.
+  // Any positive floor is therefore reachable given enough simulated hours, which
+  // makes the choice of floor a question about evidence, not about the math. 0.01%
+  // is where real instruments and real rules stop making claims:
+  //
+  //   - SCRAM Remote Breath / Remote Breath Pro, the remote testing units courts
+  //     actually issue, are specified to +/-0.005 BrAC below 0.100 (+/-5% above it)
+  //     over a 0.000-0.400 range. A reading of 0.001 is inside that tolerance band,
+  //     so the device cannot distinguish it from 0.000 — or from 0.006.
+  //   - Minn. R. 7501.0300 subp. F sets a +/-0.015 deviation limit only "from an
+  //     individual with an actual alcohol concentration of 0.02 or greater". Below
+  //     0.02 the rule sets no numeric accuracy standard at all; subp. E asks only
+  //     that an alcohol-free sample "must not indicate that alcohol is present" —
+  //     a yes/no test with no number attached.
+  //   - MN Judicial Council Policy 511.1 (Treatment Court Standards) std. 5.G goes
+  //     further and forbids reading the fine digits: concentrations "falling below
+  //     industry, or manufacturer, recommended cutoff levels shall not be
+  //     interpreted as evidence of new substance use", and results "shall be
+  //     reported as positive or negative". The national Adult Drug Court Best
+  //     Practice Standards (vol. II, std. VII) give the reason: these tests are
+  //     built to be qualitative, and reading levels out of them is "effectively
+  //     altering the cut-off score and making the results less accurate".
+  //
+  // So 0.01% sits deliberately between the two floors: twice the device tolerance,
+  // which is where a reading becomes trustworthy rather than noise, and half the
+  // 0.02 that monitoring programs treat as an actual violation. Dropping it to
+  // 0.001 would not buy precision, it would only claim precision — a longer flat
+  // tail asserting three decimal places that no instrument, rule, or court will
+  // stand behind. If this ever moves, the defensible direction is up, not down.
   const BAC_CLEAR_THRESHOLD = 0.01;
 
   function escapeHtml(value) {
@@ -691,16 +718,40 @@
     });
   }
 
-  function togglePresetAccordion() {
+  // The preset editor starts open, since a new user's first move here is to set
+  // up what they actually drink; collapsing it is a preference, so it is kept the
+  // way the presets and the selection are. State is set from a boolean rather
+  // than toggled blind, so the restore below and the button share one path.
+  const PRESET_FORM_OPEN_KEY = 'bac_simulator_preset_form_open';
+
+  function setPresetAccordionOpen(open) {
     const body = document.getElementById('presetAccordionBody');
     const chevron = document.getElementById('presetAccordionChevron');
     if (!body) return;
-    body.classList.toggle('hidden');
-    chevron.classList.toggle('rotate-45');
-    if (!body.classList.contains('hidden')) {
-      loadActivePresetIntoInputs();
-    }
+    body.classList.toggle('hidden', !open);
+    chevron?.classList.toggle('rotate-45', open);
   }
+
+  function togglePresetAccordion() {
+    const body = document.getElementById('presetAccordionBody');
+    if (!body) return;
+    const open = body.classList.contains('hidden');
+    setPresetAccordionOpen(open);
+    try { localStorage.setItem(PRESET_FORM_OPEN_KEY, open ? '1' : '0'); } catch (e) {}
+    if (open) loadActivePresetIntoInputs();
+  }
+
+  // Runs while the document is still parsing rather than on DOMContentLoaded:
+  // the markup ships expanded, so restoring a collapsed editor any later would
+  // show it open for a frame first. Only an explicit "0" collapses it, so a new
+  // user — and a corrupt value — both get the open form.
+  (function restorePresetAccordion() {
+    let collapsed = false;
+    try {
+      collapsed = localStorage.getItem(PRESET_FORM_OPEN_KEY) === '0';
+    } catch (e) {}
+    if (collapsed) setPresetAccordionOpen(false);
+  })();
 
   // --- Volume of distribution ----------------------------------------------
   // The Widmark factor r is the fraction of body mass the alcohol spreads into:

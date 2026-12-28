@@ -14,7 +14,7 @@ const afterClone = await A.ev(`({ xss: window.__xss ?? null, imgs: document.quer
 ok('HD.1 markup in a drink name stays text through a clone', afterClone.xss === null && afterClone.imgs === 0 && afterClone.name === PAYLOAD, JSON.stringify(afterClone));
 
 // The same through a preset label, which is saved and re-rendered on every load.
-await A.ev(`togglePresetAccordion()`);
+// The preset editor opens by default, so the field is already there to type in.
 await A.setValue('#editPresetLabel', PAYLOAD);
 let presetBar = await A.ev(`({ xss: window.__xss ?? null, imgs: document.querySelectorAll('#presetsButtonGroup img').length, text: document.querySelector('#presetsButtonGroup button span').textContent })`);
 ok('HD.2 markup in a preset label stays text', presetBar.xss === null && presetBar.imgs === 0 && presetBar.text === PAYLOAD, JSON.stringify(presetBar));
