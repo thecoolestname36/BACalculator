@@ -195,11 +195,10 @@
             </div>
           </div>
 
-          <!-- Quick Actions: Add Next, Add Now & Reset -->
+          <!-- Quick Actions: Add Next & Add Now -->
           <div class="flex items-center gap-2 pt-1">
             <button id="planDrinkBtn" onclick="addSelectedPreset('plan')" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add next</button>
             <button id="addDrinkNowBtn" onclick="addSelectedPreset('now')" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs py-3 px-3 rounded-xl transition shadow-md">+ Add now</button>
-            <button id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden shrink-0 bg-slate-800 hover:bg-rose-600/20 text-slate-300 hover:text-rose-400 border border-slate-700 font-semibold text-xs py-3 px-3 rounded-xl transition" title="Clear every drink and meal">Reset</button>
           </div>
 
           <!-- One timeline: meals and drinks in the same list, in time order.
@@ -207,6 +206,8 @@
           <div class="space-y-2.5">
             <div id="timelineContainer" class="space-y-2.5"></div>
             <p id="foodEffect" class="hidden text-[10px] text-slate-400 leading-snug"></p>
+            <!-- Under the list it clears, and well away from the Add buttons. -->
+            <button type="button" id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden block mx-auto py-2 px-4 text-[11px] font-semibold text-slate-400 hover:text-rose-400 underline underline-offset-4 transition">Clear all drinks &amp; food</button>
           </div>
 
         </div>
@@ -1395,7 +1396,7 @@
 
   // --- Saved body details ---------------------------------------------------
   // Weight, sex and height are a standing profile rather than part of an
-  // evening, so they are kept separately from the drink list and the Reset
+  // evening, so they are kept separately from the drink list and the "Clear all"
   // button leaves them alone. Only usable values are written: a weight the
   // model would refuse, or a height outside any believable range, is left out
   // rather than stored and handed back on the next visit. A height cleared on
@@ -1461,7 +1462,7 @@
     }
   }
 
-  // Reset arms on the first press and clears on the second, so a stray tap does
+  // "Clear all" arms on the first press and clears on the second, so a stray tap does
   // not throw away an evening's worth of entries. It disarms itself after a few
   // seconds.
   let resetArmTimer = null;
@@ -1471,8 +1472,8 @@
     resetArmTimer = null;
     if (!btn) return;
     btn.dataset.armed = '';
-    btn.textContent = 'Reset';
-    btn.classList.remove('text-rose-400', 'border-rose-500/60');
+    btn.textContent = 'Clear all drinks & food';
+    btn.classList.remove('!text-rose-400');
   }
 
   function handleResetDrinks() {
@@ -1480,8 +1481,8 @@
     if (!btn) return;
     if (btn.dataset.armed !== 'yes') {
       btn.dataset.armed = 'yes';
-      btn.textContent = 'Sure?';
-      btn.classList.add('text-rose-400', 'border-rose-500/60');
+      btn.textContent = 'Tap again to clear';
+      btn.classList.add('!text-rose-400');
       resetArmTimer = setTimeout(disarmResetButton, 4000);
       return;
     }
@@ -2106,7 +2107,7 @@
 
   function updateCalculations() {
     // Every change to a drink funnels through here, so this is where the list is
-    // persisted and the Reset button is shown or hidden.
+    // persisted and the "Clear all" button is shown or hidden.
     saveDrinksToStorage();
     saveMealsToStorage();
     const rowCount = document.getElementById('timelineContainer').children.length;

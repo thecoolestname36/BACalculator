@@ -369,7 +369,7 @@ ok('CO.26 the meal comes back on a reload, with its time and size',
 await B.click('#resetDrinksBtn');
 await B.click('#resetDrinksBtn');
 const cleared = await B.ev(`({ meals: localStorage.getItem('bac_simulator_meals'), drinks: localStorage.getItem('bac_simulator_drinks'), rows: document.querySelectorAll('.meal-row').length })`);
-ok('CO.27 Reset clears the meals with the drinks', cleared.meals === null && cleared.drinks === null && cleared.rows === 0, JSON.stringify(cleared));
+ok('CO.27 Clear all removes the meals with the drinks', cleared.meals === null && cleared.drinks === null && cleared.rows === 0, JSON.stringify(cleared));
 
 await B.close();
 B = await open({ init: `localStorage.setItem('bac_simulator_meals', JSON.stringify([

@@ -1,4 +1,4 @@
-// PE: the drink list survives a reload, stale drinks do not, and Reset clears it on a deliberate second press.
+// PE: the drink list survives a reload, stale drinks do not, and "Clear all" empties it on a deliberate second press.
 // The clock is frozen at 2026-06-15 20:00 (lib.mjs T0), so "stale" is measured against that.
 import { open, ok, done, closeAll, row, sleep } from './lib.mjs';
 
@@ -52,18 +52,18 @@ for (const [label, value] of [['not an array', '"nope"'], ['a broken entry', `JS
   ok(`PE.6 ${label} in storage leaves the list empty without error`, await rows(A) === 0 && A.errors().length === 0, A.errors().join(' | '));
 }
 
-// The Reset button: hidden with nothing to clear, and a two-step press so a stray tap costs nothing.
+// The "Clear all" button: hidden with nothing to clear, and a two-step press so a stray tap costs nothing.
 const resetState = () => A.ev(`(b => ({ hidden: b.classList.contains('hidden'), label: b.textContent.trim() }))(document.getElementById('resetDrinksBtn'))`);
 await A.close();
 A = await open({ init: 'localStorage.clear()' });
-ok('PE.7 Reset is hidden while there are no drinks', (await resetState()).hidden === true, JSON.stringify(await resetState()));
+ok('PE.7 Clear all is hidden while there are no drinks', (await resetState()).hidden === true, JSON.stringify(await resetState()));
 await A.click('#addDrinkNowBtn');
 await A.click('#planDrinkBtn');
-ok('PE.8 Reset appears once there are drinks', (await resetState()).hidden === false, JSON.stringify(await resetState()));
+ok('PE.8 Clear all appears once there are drinks', (await resetState()).hidden === false, JSON.stringify(await resetState()));
 
 await A.click('#resetDrinksBtn');
 const armed = await resetState();
-ok('PE.9 the first press only arms it: the drinks are still there', armed.label === 'Sure?' && await rows(A) === 2, JSON.stringify(armed));
+ok('PE.9 the first press only arms it: the drinks are still there', armed.label === 'Tap again to clear' && await rows(A) === 2, JSON.stringify(armed));
 
 await A.click('#resetDrinksBtn');
 const cleared = await A.ev(`({ rows: document.querySelectorAll('.drink-row').length, stored: localStorage.getItem('${KEY}'), pods: ['metricClearCentral','metricPeakCentral','metricStandardDrinks'].map(i=>document.getElementById(i).textContent.trim()).join('|'), hidden: document.getElementById('resetDrinksBtn').classList.contains('hidden') })`);
@@ -71,15 +71,15 @@ ok('PE.10 the second press clears the drinks, the storage and the pods, and hide
   cleared.rows === 0 && cleared.stored === null && cleared.pods === '—|—|0.0 Std Drinks' && cleared.hidden === true, JSON.stringify(cleared));
 
 await A.close();
-A = await open({ fresh: false }); // prove the reset really emptied storage
+A = await open({ fresh: false }); // prove the clear really emptied storage
 ok('PE.11 the list is still empty after a reload', await rows(A) === 0);
 
 // Arming it and then leaving it alone disarms it rather than staying primed.
 await A.click('#addDrinkNowBtn');
 await A.click('#resetDrinksBtn');
-ok('PE.12 it arms', (await resetState()).label === 'Sure?');
+ok('PE.12 it arms', (await resetState()).label === 'Tap again to clear');
 await sleep(4600);
-ok('PE.13 and disarms itself if the second press never comes', (await resetState()).label === 'Reset' && await rows(A) === 1, JSON.stringify(await resetState()));
+ok('PE.13 and disarms itself if the second press never comes', (await resetState()).label === 'Clear all drinks & food' && await rows(A) === 1, JSON.stringify(await resetState()));
 
 // --- The body details: weight, sex and height, kept under their own key ------
 const BODY = 'bac_simulator_body';
@@ -111,11 +111,11 @@ ok('PE.17 the restored height is the one the model uses',
   (await A.ev(`document.getElementById('heightEffect').textContent`)).includes('Using your build'),
   await A.ev(`document.getElementById('heightEffect').textContent`));
 
-// Reset is about the evening, not the person: it must not wipe the profile.
+// Clearing is about the evening, not the person: it must not wipe the profile.
 await A.click('#resetDrinksBtn');
 await A.click('#resetDrinksBtn');
 const afterReset = await A.ev(`({ drinks: localStorage.getItem('${KEY}'), body: localStorage.getItem('${BODY}') })`);
-ok('PE.18 Reset clears the drinks and leaves the body details alone', afterReset.drinks === null && afterReset.body !== null, JSON.stringify(afterReset));
+ok('PE.18 Clear all empties the drinks and leaves the body details alone', afterReset.drinks === null && afterReset.body !== null, JSON.stringify(afterReset));
 
 // A height cleared on purpose stays cleared; a value the model refuses is not kept at all.
 await A.setValue('#heightFt', '');

@@ -165,19 +165,19 @@ and the regression shipped in v0.1. Touch now reads nothing on contact and waits
 | PE.4 | The stored start is the absolute instant of the frozen 8 PM, not a time of day |
 | PE.5 | A drink finishing further back than the simulation horizon (36h) is dropped; a recent one is kept |
 | PE.6 | Rubbish in storage — not an array, or a broken entry — leaves the list empty without error |
-| PE.7–PE.8 | Reset is hidden while there is nothing to clear, and appears once there are drinks |
+| PE.7–PE.8 | Clear all is hidden while there is nothing to clear, and appears once there are drinks |
 | PE.9–PE.10 | The first press only arms it; the second clears the drinks, the storage and the pods, and hides it |
 | PE.11 | The list is still empty after a reload |
 | PE.12–PE.13 | It disarms itself if the second press never comes |
 | PE.14–PE.15 | An untouched page stores no body details; editing weight, sex or height writes all three |
 | PE.16–PE.17 | They come back after a reload, and the restored height is the one the model uses |
-| PE.18 | Reset clears the drinks and leaves the body details alone |
+| PE.18 | Clear all empties the drinks and leaves the body details alone |
 | PE.19 | A cleared height stays cleared; a weight the model refuses is not stored |
 | PE.20 | Rubbish, an out-of-range weight or an impossible height in body storage falls back to the defaults |
 | PE.21 | No page errors |
 
 The body details live under their own key (`bac_simulator_body`) because they are a standing profile rather than part
-of an evening: Reset is about the drink list. Only values the model would accept are written, so a half-typed height
+of an evening: Clear all is about the drink list. Only values the model would accept are written, so a half-typed height
 or a weight outside 50–700 lb is left out rather than handed back on the next visit.
 
 ## 08-body (`browser/08-body.mjs`)
@@ -242,7 +242,7 @@ linearly to nothing over 180 minutes. The script writes both models out independ
 | CO.23 | Food scales the dose rather than delaying the peak |
 | CO.24 | The standard-drinks pod counts what was poured, whatever was eaten |
 | CO.25–CO.26 | The meal is stored as an absolute instant and comes back with its time and size |
-| CO.27 | Reset clears the meals with the drinks |
+| CO.27 | Clear all removes the meals with the drinks |
 | CO.28–CO.29 | A meal past the horizon is dropped; rubbish in meal storage leaves the list empty |
 | CO.30 | No page errors |
 
