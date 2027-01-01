@@ -1,4 +1,4 @@
-// PE: the drink list survives a reload, stale drinks do not, and "Clear all" empties it on a deliberate second press.
+// PE: the drink list survives a reload, stale drinks do not, and "Clear list" empties it on a deliberate second press.
 // The clock is frozen at 2026-06-15 20:00 (lib.mjs T0), so "stale" is measured against that.
 import { open, ok, done, closeAll, row, sleep } from './lib.mjs';
 
@@ -52,14 +52,14 @@ for (const [label, value] of [['not an array', '"nope"'], ['a broken entry', `JS
   ok(`PE.6 ${label} in storage leaves the list empty without error`, await rows(A) === 0 && A.errors().length === 0, A.errors().join(' | '));
 }
 
-// The "Clear all" button: hidden with nothing to clear, and a two-step press so a stray tap costs nothing.
+// The "Clear list" button: hidden with nothing to clear, and a two-step press so a stray tap costs nothing.
 const resetState = () => A.ev(`(b => ({ hidden: b.classList.contains('hidden'), label: b.textContent.trim() }))(document.getElementById('resetDrinksBtn'))`);
 await A.close();
 A = await open({ init: 'localStorage.clear()' });
-ok('PE.7 Clear all is hidden while there are no drinks', (await resetState()).hidden === true, JSON.stringify(await resetState()));
+ok('PE.7 Clear list is hidden while there are no drinks', (await resetState()).hidden === true, JSON.stringify(await resetState()));
 await A.click('#addDrinkNowBtn');
 await A.click('#planDrinkBtn');
-ok('PE.8 Clear all appears once there are drinks', (await resetState()).hidden === false, JSON.stringify(await resetState()));
+ok('PE.8 Clear list appears once there are drinks', (await resetState()).hidden === false, JSON.stringify(await resetState()));
 
 await A.click('#resetDrinksBtn');
 const armed = await resetState();
@@ -79,7 +79,7 @@ await A.click('#addDrinkNowBtn');
 await A.click('#resetDrinksBtn');
 ok('PE.12 it arms', (await resetState()).label === 'Tap again to clear');
 await sleep(4600);
-ok('PE.13 and disarms itself if the second press never comes', (await resetState()).label === 'Clear all drinks & food' && await rows(A) === 1, JSON.stringify(await resetState()));
+ok('PE.13 and disarms itself if the second press never comes', (await resetState()).label === 'Clear list' && await rows(A) === 1, JSON.stringify(await resetState()));
 
 // --- The body details: weight, sex and height, kept under their own key ------
 const BODY = 'bac_simulator_body';
@@ -115,7 +115,25 @@ ok('PE.17 the restored height is the one the model uses',
 await A.click('#resetDrinksBtn');
 await A.click('#resetDrinksBtn');
 const afterReset = await A.ev(`({ drinks: localStorage.getItem('${KEY}'), body: localStorage.getItem('${BODY}') })`);
-ok('PE.18 Clear all empties the drinks and leaves the body details alone', afterReset.drinks === null && afterReset.body !== null, JSON.stringify(afterReset));
+ok('PE.18 Clear list empties the drinks and leaves the body details alone', afterReset.drinks === null && afterReset.body !== null, JSON.stringify(afterReset));
+
+// "Reset details": the profile's own two-press button, which leaves the evening alone.
+const detailsBtn = () => A.ev(`(b => ({ hidden: b.classList.contains('hidden'), label: b.textContent.trim() }))(document.getElementById('resetDetailsBtn'))`);
+await A.close();
+A = await open({ init: 'localStorage.clear()' });
+const untouched = await detailsBtn();
+await setBody(165, 'female', 5, 4);
+ok('PE.23 Reset details is hidden on an untouched page and appears after an edit',
+  untouched.hidden === true && (await detailsBtn()).hidden === false, JSON.stringify(untouched));
+await A.click('#addDrinkNowBtn');
+await A.click('#resetDetailsBtn');
+ok('PE.24 the first press only arms it', (await detailsBtn()).label === 'Tap again to reset' && (await bodyFields()).weight === '165', JSON.stringify(await detailsBtn()));
+await A.click('#resetDetailsBtn');
+const reset = { ...await bodyFields(), stored: await A.ev(`localStorage.getItem('${BODY}')`), btn: await detailsBtn(), drinks: await rows(A) };
+ok('PE.25 the second press restores the defaults, forgets the profile and keeps the drinks',
+  reset.weight === '200' && reset.sex === 'male' && reset.ft === '' && reset.inch === '' && reset.stored === null && reset.btn.hidden && reset.btn.label === 'Reset details' && reset.drinks === 1,
+  JSON.stringify(reset));
+await setBody(165, 'female', 5, 4);
 
 // A height cleared on purpose stays cleared; a value the model refuses is not kept at all.
 await A.setValue('#heightFt', '');

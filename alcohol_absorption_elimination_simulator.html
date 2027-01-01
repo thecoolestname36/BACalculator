@@ -84,7 +84,10 @@
       <section id="panelInputs" class="lg:col-span-4 bg-slate-800/80 border border-slate-700/60 rounded-2xl p-4 sm:p-5 shadow-xl space-y-5">
         <div class="space-y-4">
 
-          <h2 class="text-sm font-bold text-white uppercase tracking-wider">User Details</h2>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider">User Details</h2>
+            <button type="button" id="resetDetailsBtn" onclick="handleResetDetails()" class="hidden shrink-0 -my-1 rounded-lg border border-slate-600 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-rose-400 hover:text-rose-400 transition">Reset details</button>
+          </div>
 
           <!-- User Details (Exposed Form Card) -->
           <div class="bg-slate-900 border border-slate-700/80 rounded-xl p-3.5 space-y-2.5 transition">
@@ -147,7 +150,10 @@
             </div>
           </div>
 
-          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Drinks &amp; food</h2>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider">Drinks &amp; food</h2>
+            <button type="button" id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden shrink-0 -my-1 rounded-lg border border-slate-600 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-rose-400 hover:text-rose-400 transition">Clear list</button>
+          </div>
 
 
           <!-- Drink Preset Card with Integrated Edit Toggle -->
@@ -206,8 +212,6 @@
           <div class="space-y-2.5">
             <div id="timelineContainer" class="space-y-2.5"></div>
             <p id="foodEffect" class="hidden text-[10px] text-slate-400 leading-snug"></p>
-            <!-- Under the list it clears, and well away from the Add buttons. -->
-            <button type="button" id="resetDrinksBtn" onclick="handleResetDrinks()" class="hidden block mx-auto py-2 px-4 text-[11px] font-semibold text-slate-400 hover:text-rose-400 underline underline-offset-4 transition">Clear all drinks &amp; food</button>
           </div>
 
         </div>
@@ -1396,7 +1400,7 @@
 
   // --- Saved body details ---------------------------------------------------
   // Weight, sex and height are a standing profile rather than part of an
-  // evening, so they are kept separately from the drink list and the "Clear all"
+  // evening, so they are kept separately from the drink list and the "Clear list"
   // button leaves them alone. Only usable values are written: a weight the
   // model would refuse, or a height outside any believable range, is left out
   // rather than stored and handed back on the next visit. A height cleared on
@@ -1462,33 +1466,58 @@
     }
   }
 
-  // "Clear all" arms on the first press and clears on the second, so a stray tap does
-  // not throw away an evening's worth of entries. It disarms itself after a few
-  // seconds.
-  let resetArmTimer = null;
-  function disarmResetButton() {
-    const btn = document.getElementById('resetDrinksBtn');
-    clearTimeout(resetArmTimer);
-    resetArmTimer = null;
-    if (!btn) return;
+  // "Clear list" and "Reset details" arm on the first press and act on the
+  // second, so a stray tap does not throw anything away. Each disarms itself
+  // after a few seconds.
+  function disarmButton(btn) {
+    if (!btn || btn.dataset.armed !== 'yes') return;
+    clearTimeout(Number(btn.dataset.timer));
     btn.dataset.armed = '';
-    btn.textContent = 'Clear all drinks & food';
-    btn.classList.remove('!text-rose-400');
+    btn.textContent = btn.dataset.label;
+    btn.classList.remove('!text-rose-400', '!border-rose-400');
+  }
+
+  // True on the second press; the first one only arms the button.
+  function confirmPress(btn, prompt) {
+    if (btn.dataset.armed === 'yes') {
+      disarmButton(btn);
+      return true;
+    }
+    btn.dataset.armed = 'yes';
+    btn.dataset.label = btn.textContent;
+    btn.textContent = prompt;
+    btn.classList.add('!text-rose-400', '!border-rose-400');
+    btn.dataset.timer = setTimeout(() => disarmButton(btn), 4000);
+    return false;
   }
 
   function handleResetDrinks() {
     const btn = document.getElementById('resetDrinksBtn');
-    if (!btn) return;
-    if (btn.dataset.armed !== 'yes') {
-      btn.dataset.armed = 'yes';
-      btn.textContent = 'Tap again to clear';
-      btn.classList.add('!text-rose-400');
-      resetArmTimer = setTimeout(disarmResetButton, 4000);
-      return;
-    }
-    disarmResetButton();
+    if (!btn || !confirmPress(btn, 'Tap again to clear')) return;
     document.getElementById('timelineContainer').innerHTML = '';
     updateCalculations(); // saving an empty list takes the stored evening away
+  }
+
+  // The body fields, and what each holds on a first visit (the markup's values).
+  const BODY_FIELD_IDS = ['bodyWeight', 'genderFactor', 'heightFt', 'heightIn', 'measureNeck', 'measureWaist', 'measureHip'];
+  const bodyFieldDefault = el => el.options
+    ? ([...el.options].find(o => o.defaultSelected) ?? el.options[0]).value
+    : el.defaultValue;
+  const bodyIsDefault = () => BODY_FIELD_IDS.every(id => {
+    const el = document.getElementById(id);
+    // A number field holding unreadable text reports "", but is not untouched.
+    return el.value === bodyFieldDefault(el) && !el.validity.badInput;
+  });
+
+  function handleResetDetails() {
+    const btn = document.getElementById('resetDetailsBtn');
+    if (!btn || !confirmPress(btn, 'Tap again to reset')) return;
+    for (const id of BODY_FIELD_IDS) {
+      const el = document.getElementById(id);
+      el.value = bodyFieldDefault(el);
+    }
+    try { localStorage.removeItem(BODY_STORAGE_KEY); } catch (e) {}
+    updateCalculations();
   }
 
   function cloneDrinkRow(id) {
@@ -2107,14 +2136,20 @@
 
   function updateCalculations() {
     // Every change to a drink funnels through here, so this is where the list is
-    // persisted and the "Clear all" button is shown or hidden.
+    // persisted and the "Clear list" button is shown or hidden.
     saveDrinksToStorage();
     saveMealsToStorage();
     const rowCount = document.getElementById('timelineContainer').children.length;
     const resetBtn = document.getElementById('resetDrinksBtn');
     if (resetBtn) {
       resetBtn.classList.toggle('hidden', rowCount === 0);
-      if (rowCount === 0 && resetBtn.dataset.armed === 'yes') disarmResetButton();
+      if (rowCount === 0) disarmButton(resetBtn);
+    }
+    const detailsBtn = document.getElementById('resetDetailsBtn');
+    if (detailsBtn) {
+      const untouched = bodyIsDefault();
+      detailsBtn.classList.toggle('hidden', untouched);
+      if (untouched) disarmButton(detailsBtn);
     }
 
     const res = getDrinksData();
@@ -2495,6 +2530,7 @@
   window.handleDrinkFinishChange = handleDrinkFinishChange;
   window.toggleClearRangeDisplay = toggleClearRangeDisplay;
   window.handleResetDrinks = handleResetDrinks;
+  window.handleResetDetails = handleResetDetails;
   window.addMealRow = addMealRow;
   window.addSelectedPreset = addSelectedPreset;
   window.removeMealRow = removeMealRow;
