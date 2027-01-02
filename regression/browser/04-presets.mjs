@@ -111,10 +111,12 @@ ok('PS.14 a selection naming a preset that is gone falls back to the first',
 await A.close();
 A = await open();
 const editorOpen = () => A.ev(`!document.getElementById('presetAccordionBody').classList.contains('hidden')`);
-const chevronOpen = () => A.ev(`document.getElementById('presetAccordionChevron').classList.contains('rotate-45')`);
+// What the button beside the heading says about its form: "Done" while open, "Edit" while closed.
+const buttonSays = (id) => A.ev(`(b => b.textContent.trim() + ' ' + b.getAttribute('aria-expanded'))(document.getElementById('${id}'))`);
+const chevronOpen = async () => (await buttonSays('editPresetBtn')) === 'Done true';
 ok('PS.16 the preset editor starts open for a new user', await editorOpen());
 ok('PS.16b and the button shows that state, so the markup and the script agree', await chevronOpen());
-await A.ev(`togglePresetAccordion()`);
+await A.click('#editPresetBtn');
 ok('PS.17 collapsing it closes the form and records the choice',
   !(await editorOpen()) && !(await chevronOpen())
   && (await A.ev(`localStorage.getItem('bac_simulator_preset_form_open')`)) === '0',
@@ -131,6 +133,22 @@ ok('PS.19 and expanding it again is remembered the same way',
 await A.close();
 A = await open({ init: `localStorage.setItem('bac_simulator_preset_form_open', 'rubbish')` });
 ok('PS.20 a junk stored state leaves the editor open rather than stuck shut', await editorOpen());
+
+// The user details fold the same way, under their own key.
+const detailsOpen = () => A.ev(`!document.getElementById('userDetailsBody').classList.contains('hidden')`);
+await A.close();
+A = await open();
+ok('PS.21 the user details start open', await detailsOpen() && (await buttonSays('editDetailsBtn')) === 'Done true');
+await A.click('#editDetailsBtn');
+ok('PS.22 collapsing them hides the form and leaves the preset editor open',
+  !(await detailsOpen()) && (await buttonSays('editDetailsBtn')) === 'Edit false' && await editorOpen());
+await A.close();
+A = await open({ fresh: false });
+ok('PS.23 they are still collapsed after a reload', !(await detailsOpen()) && (await buttonSays('editDetailsBtn')) === 'Edit false' && await editorOpen());
+await A.click('#editDetailsBtn');
+await A.close();
+A = await open({ fresh: false });
+ok('PS.24 and expanding them is remembered too', await detailsOpen());
 
 const errs = A.errors();
 ok('PS.15 no page errors', errs.length === 0, errs.join(' | '));

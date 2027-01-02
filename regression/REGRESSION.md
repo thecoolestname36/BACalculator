@@ -107,6 +107,7 @@ count.
 | PS.7 | Invalid saved entries are dropped, valid ones kept |
 | PS.7b | A saved set is used as-is, with no food preset added to it |
 | PS.8–PS.10 | A drink preset can be redefined as food with a size; the editor swaps the fields and the button shows the size |
+| PS.16–PS.24 | The user details and the preset editor each start open, fold with the button beside their heading (Done / Edit), and stay as left across a reload |
 | PS.11–PS.12 | Add now logs food when a food preset is selected, and a drink when a drink one is |
 | PS.13–PS.14 | The selected preset is remembered across a reload, and falls back to the first if it is gone |
 | PS.15 | No page errors |
