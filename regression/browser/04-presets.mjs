@@ -1,12 +1,12 @@
 // PS: the presets — the defaults, selecting one, live editing with persistence, and what loads from a broken or
 // hostile localStorage. A preset is a drink or food, and the same two buttons add whichever is selected.
-import { open, ok, done, closeAll, row } from './lib.mjs';
+import { open, ok, done, closeAll, row, sleep } from './lib.mjs';
 
 await closeAll();
 let A = await open();
 
-const buttons = () => A.ev(`[...document.querySelectorAll('#presetsButtonGroup button span:first-child')].map(s => s.textContent.trim()).join(',')`);
-ok('PS.1 the default presets, food among them', await buttons() === 'Beer,Wine,Shot,Food', await buttons());
+const buttons = () => A.ev(`[...document.querySelectorAll('#presetsButtonGroup button > span:first-child')].map(s => s.textContent.trim()).join(',')`);
+ok('PS.1 the default presets, food among them', await buttons() === 'Beer Can,Craft Beer,Wine,Shot,Food', await buttons());
 
 // Selecting Wine makes it what Add now adds.
 await A.ev(`selectPresetGroup('wine')`);
@@ -31,7 +31,7 @@ ok('PS.5 the edited preset survives a reload', (await buttons()).includes('Port'
 // Broken storage: the defaults come back instead of a crash.
 await A.close();
 A = await open({ init: `localStorage.setItem('bac_simulator_presets', 'null')` });
-ok('PS.6 localStorage "null" falls back to the defaults', await buttons() === 'Beer,Wine,Shot,Food', await buttons());
+ok('PS.6 localStorage "null" falls back to the defaults', await buttons() === 'Beer Can,Craft Beer,Wine,Shot,Food', await buttons());
 
 await A.close();
 A = await open({ init: `localStorage.setItem('bac_simulator_presets', JSON.stringify({ good: { label: 'Good', volume: 10, abv: 5 }, bad: { label: '', volume: -2, abv: 400 } }))` });
@@ -149,6 +149,38 @@ await A.click('#editDetailsBtn');
 await A.close();
 A = await open({ fresh: false });
 ok('PS.24 and expanding them is remembered too', await detailsOpen());
+
+// The row reads as one thing at any width: drinks stack volume and strength all together or not at all, the lines
+// run level across the buttons, and the row is the same height everywhere.
+await A.close();
+A = await open();
+const layout = async width => {
+  await A.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  return A.ev(`(() => {
+    const row = [...document.querySelectorAll('#presetsButtonGroup button')];
+    const drinks = [...document.querySelectorAll('#presetsButtonGroup .preset-drink')];
+    return {
+      directions: [...new Set(drinks.map(d => d.style.flexDirection))],
+      nameTops: [...new Set(row.map(b => Math.round(b.firstElementChild.getBoundingClientRect().top - b.getBoundingClientRect().top)))],
+      widths: row.map(b => Math.round(b.getBoundingClientRect().width)),
+      height: Math.round(row[0].getBoundingClientRect().height),
+      fits: row.every(b => b.scrollHeight <= b.clientHeight)
+    };
+  })()`);
+};
+const wide = await layout(412), narrow = await layout(320);
+const level = l => l.nameTops.length === 1 && l.fits && Math.max(...l.widths) - Math.min(...l.widths) <= 1;
+ok('PS.25 with room, every drink has volume and strength side by side', wide.directions.join() === 'row' && level(wide), JSON.stringify(wide));
+ok('PS.26 without it, every drink stacks them', narrow.directions.join() === 'column' && level(narrow), JSON.stringify(narrow));
+await A.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 900, deviceScaleFactor: 1, mobile: true });
+await sleep(500);
+await A.setValue('#editPresetVolume', '128.5');
+await A.setValue('#editPresetAbv', '12.55');
+const one = await layout(412);
+ok('PS.27 one drink needing two lines stacks them all', one.directions.join() === 'column', JSON.stringify(one));
+ok('PS.28 the buttons are the same height in every layout', new Set([wide.height, narrow.height, one.height]).size === 1,
+  `${wide.height} / ${narrow.height} / ${one.height}`);
 
 const errs = A.errors();
 ok('PS.15 no page errors', errs.length === 0, errs.join(' | '));

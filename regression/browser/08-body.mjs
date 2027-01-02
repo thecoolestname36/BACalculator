@@ -32,7 +32,7 @@ const peakForR = (lb, r) => A.ev(`(() => {
   return simulateCurve(drinks, ${lb} * ${LB_PER_KG * 1000}, ${r}, 0.0155, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish).peak;
 })()`);
 
-await A.click('#addDrinkNowBtn'); // one beer, 16oz 5%
+await A.click('#addDrinkNowBtn'); // one beer can, 12oz 4.2%
 
 // With no height, the regression runs at the average height for the sex.
 await setBody(200, 'male');
@@ -72,9 +72,9 @@ ok('BD.7 an extreme build is clamped to a possible r rather than extrapolated',
 
 // A blank or nonsense height falls back to the sex average rather than guessing.
 await setBody(200, 'male', '', '');
-ok('BD.8 clearing the height returns to the sex average', near(await shownPeak(), Number((await peakForR(200, 0.68)).toFixed(3)), 1e-9), String(await shownPeak()));
+ok('BD.8 clearing the height returns to the sex average', near(await shownPeak(), Number((await peakForR(200, seidl('male', 200, AVG_HEIGHT_CM.male))).toFixed(3)), 1e-9), String(await shownPeak()));
 await setBody(200, 'male', 2, 0);
-ok('BD.9 an impossible height is ignored, not used', near(await shownPeak(), Number((await peakForR(200, 0.68)).toFixed(3)), 1e-9), String(await shownPeak()));
+ok('BD.9 an impossible height is ignored, not used', near(await shownPeak(), Number((await peakForR(200, seidl('male', 200, AVG_HEIGHT_CM.male))).toFixed(3)), 1e-9), String(await shownPeak()));
 
 // The band still brackets the central estimate once r comes from the body.
 await setBody(200, 'male', 5, 10);

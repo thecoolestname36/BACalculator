@@ -38,7 +38,7 @@ const peakFor = (lb, r, food) => A.ev(`(() => {
   return simulateCurve(drinks, ${lb} * 453.59237, ${r}, 0.0155, Math.min(...drinks.map(d => d.startMinutes)) - 60, lastFinish + 36 * 60, lastFinish, ${food}).peak;
 })()`);
 
-await A.click('#addDrinkNowBtn'); // one beer, 16oz 5%
+await A.click('#addDrinkNowBtn'); // one beer can, 12oz 4.2%
 
 // --- Body fat from the tape -------------------------------------------------
 const mFat = navyMale(38, 16, 70);

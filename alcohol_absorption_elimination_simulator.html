@@ -554,7 +554,8 @@
   // A preset is a drink or food. Both are added by the same two buttons, so the
   // quick row is the one place you pick what you are logging.
   const DEFAULT_PRESETS = {
-    beer: { label: 'Beer', volume: 16, abv: 5.0, minutes: 30 },
+    beer: { label: 'Beer Can', volume: 12, abv: 4.2, minutes: 30 },
+    craft: { label: 'Craft Beer', volume: 16, abv: 6.7, minutes: 30 },
     wine: { label: 'Wine', volume: 5, abv: 12.0, minutes: 30 },
     shot: { label: 'Shot', volume: 1.5, abv: 40.0, minutes: 5 },
     food: { label: 'Food', kind: 'food', size: 'meal' }
@@ -715,17 +716,46 @@
         : food
           ? { box: 'bg-blue-700 font-semibold', label: 'text-white', detail: 'text-blue-200' }
           : { box: 'bg-amber-600 font-semibold', label: 'text-black', detail: 'text-amber-950' };
-      btn.className = `flex-1 px-1.5 py-1 text-left transition flex flex-col justify-center min-w-0 border-r last:border-r-0 border-slate-700/80 ${tone.box}`;
+      btn.className = `flex-1 px-1 py-1 text-left transition flex flex-col justify-center min-w-0 border-r last:border-r-0 border-slate-700/80 ${tone.box}`;
       btn.setAttribute('aria-pressed', String(isSelected));
 
-      const detail = food ? FOOD_SIZES[p.size].label : `${p.volume}oz | ${p.abv}%`;
+      // Five equal buttons leave little width on a phone. A name stays on one
+      // line and is cut short with an ellipsis when it does not fit; volume and
+      // strength are laid out by alignPresetDetails.
+      const detail = (food ? [FOOD_SIZES[p.size].label] : [`${p.volume}oz`, `${p.abv}%`])
+        .map(part => `<span class="whitespace-nowrap">${escapeHtml(part)}</span>`).join('');
       btn.innerHTML = `
-        <span class="block text-[11px] font-bold leading-tight truncate ${tone.label}">${escapeHtml(p.label)}</span>
-        <span class="block text-[9px] ${tone.detail} leading-tight truncate mt-0.5">${escapeHtml(detail)}</span>
+        <span class="block text-[11px] font-bold tracking-tight leading-tight truncate ${tone.label}">${escapeHtml(p.label)}</span>
+        <span class="${food ? 'preset-food flex-wrap' : 'preset-drink'} flex gap-x-1.5 text-[9px] ${tone.detail} leading-tight mt-0.5">${detail}</span>
       `;
       container.appendChild(btn);
     });
+    alignPresetDetails();
   }
+
+  // Volume and strength sit side by side, unless any one drink lacks the room:
+  // then every drink stacks them, so the lines run level across the row.
+  function alignPresetDetails() {
+    const details = [...document.querySelectorAll('#presetsButtonGroup .preset-drink')];
+    for (const d of details) d.style.flexDirection = 'row';
+    if (details.some(d => d.scrollWidth > d.clientWidth)) {
+      for (const d of details) d.style.flexDirection = 'column';
+    }
+    // The text is centred in a button of fixed height, so every button's detail
+    // block is given the tallest one's height to keep the names level.
+    const blocks = [...document.querySelectorAll('#presetsButtonGroup .preset-drink, #presetsButtonGroup .preset-food')];
+    for (const b of blocks) b.style.minHeight = '';
+    const tallest = Math.max(0, ...blocks.map(b => b.offsetHeight));
+    for (const b of blocks) b.style.minHeight = `${tallest}px`;
+  }
+
+  // The room changes with the screen, and again when the Tailwind CDN's styles
+  // and the font arrive, so the row is watched rather than measured once.
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => requestAnimationFrame(alignPresetDetails))
+      .observe(document.getElementById('presetsButtonGroup'));
+  }
+  document.fonts?.ready.then(alignPresetDetails);
 
   // The user details and the selected preset's editor each fold away behind the
   // button beside their heading. Both start open, since a new user's first move
@@ -1138,7 +1168,7 @@
             <div class="drink-head-slot col-span-6 flex items-center gap-1">
               <div class="relative grow min-w-0 flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 focus-within:border-blue-500 transition">
                 <input type="text" value="${escapeHtml(defaultPresetName)}" aria-label="Drink name" class="drink-name bg-transparent text-xs font-bold text-white focus:outline-none w-full text-left" oninput="updateCalculations();" placeholder="Drink name">
-                <span class="text-[9px] font-bold text-slate-400 uppercase ml-1 shrink-0">Name</span>
+                <span class="sr-only">Name</span>
               </div>
             </div>
             <div class="col-span-6 relative flex items-center justify-between bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1.5 focus-within:border-blue-500 transition">
