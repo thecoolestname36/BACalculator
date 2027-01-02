@@ -174,6 +174,7 @@ and the regression shipped in v0.1. Touch now reads nothing on contact and waits
 | PE.16–PE.17 | They come back after a reload, and the restored height is the one the model uses |
 | PE.18 | Clear list empties the drinks and leaves the body details alone |
 | PE.23–PE.25 | Reset details shows only when a detail differs from its starting value, needs two presses, then restores the defaults, forgets the stored profile and leaves the drinks |
+| PE.26 | Reset details is offered only while the user details are open, also after a reload |
 | PE.19 | A cleared height stays cleared; a weight the model refuses is not stored |
 | PE.20 | Rubbish, an out-of-range weight or an impossible height in body storage falls back to the defaults |
 | PE.21 | No page errors |

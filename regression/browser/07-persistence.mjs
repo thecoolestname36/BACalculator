@@ -135,6 +135,19 @@ ok('PE.25 the second press restores the defaults, forgets the profile and keeps 
   JSON.stringify(reset));
 await setBody(165, 'female', 5, 4);
 
+// Folded away, the profile offers no reset, so it cannot be hit on the way to "Clear list".
+await A.click('#resetDetailsBtn'); // armed, to show that folding also disarms
+await A.click('#editDetailsBtn');
+const folded = await detailsBtn();
+await A.close();
+A = await open({ fresh: false });
+const reloaded = await detailsBtn();
+await A.click('#editDetailsBtn');
+const unfolded = await detailsBtn();
+ok('PE.26 Reset details is offered only while the user details are open',
+  folded.hidden && reloaded.hidden && !unfolded.hidden && unfolded.label === 'Reset details' && (await bodyFields()).weight === '165',
+  JSON.stringify({ folded, reloaded, unfolded }));
+
 // A height cleared on purpose stays cleared; a value the model refuses is not kept at all.
 await A.setValue('#heightFt', '');
 await A.setValue('#heightIn', '');

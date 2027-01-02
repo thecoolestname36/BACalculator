@@ -764,6 +764,7 @@
 
   function toggleDetailsForm() {
     toggleForm(FORMS.details);
+    syncResetDetailsButton();
   }
 
   function togglePresetAccordion() {
@@ -1535,6 +1536,18 @@
     return el.value === bodyFieldDefault(el) && !el.validity.badInput;
   });
 
+  // The profile is set once and kept, unlike the list, so its reset is only
+  // offered while the form is open: folded away, it would sit right above the
+  // "Clear list" that gets pressed every day.
+  function syncResetDetailsButton() {
+    const btn = document.getElementById('resetDetailsBtn');
+    const body = document.getElementById('userDetailsBody');
+    if (!btn || !body) return;
+    const offered = !body.classList.contains('hidden') && !bodyIsDefault();
+    btn.classList.toggle('hidden', !offered);
+    if (!offered) disarmButton(btn);
+  }
+
   function handleResetDetails() {
     const btn = document.getElementById('resetDetailsBtn');
     if (!btn || !confirmPress(btn, 'Tap again to reset')) return;
@@ -2171,12 +2184,7 @@
       resetBtn.classList.toggle('hidden', rowCount === 0);
       if (rowCount === 0) disarmButton(resetBtn);
     }
-    const detailsBtn = document.getElementById('resetDetailsBtn');
-    if (detailsBtn) {
-      const untouched = bodyIsDefault();
-      detailsBtn.classList.toggle('hidden', untouched);
-      if (untouched) disarmButton(detailsBtn);
-    }
+    syncResetDetailsButton();
 
     const res = getDrinksData();
     const drinks = res.drinks;
